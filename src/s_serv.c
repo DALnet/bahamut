@@ -2550,6 +2550,27 @@ m_capab(aClient *cptr, aClient *sptr, int parc, char *parv[])
             SetTLS(cptr);
         else if (strcmp(parv[i], "CHECKCONN") == 0)
             SetCheckConn(cptr);
+        else if (strcmp(parv[i], "CHECKCONNPROBE") == 0)
+        {
+            if (CanCheckConn(cptr) && !IsCheckConnProbe(cptr))
+            {
+                SetCheckConnProbe(cptr);
+                sendto_one(cptr, "CAPAB CHECKCONN CHECKCONNACK");
+            }
+        }
+        else if (strcmp(parv[i], "CHECKCONNACK") == 0)
+        {
+            if (CanCheckConn(cptr) && cptr->serv &&
+                cptr->serv->checkconn &&
+                !cptr->serv->checkconn->server_sent &&
+                cptr->serv->aconn)
+            {
+                cptr->serv->checkconn->server_sent = 1;
+                sendto_one(cptr, "SERVER %s 1 :%s",
+                           my_name_for_link(me.name, cptr->serv->aconn),
+                           me.info);
+            }
+        }
         else if (strcmp(parv[i], "ZIP") == 0)
             SetZipCapable(cptr);
 #ifdef NOQUIT

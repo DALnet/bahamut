@@ -919,8 +919,11 @@ int completed_connection(aClient * cptr)
     if(aconn->flags & CONN_ZIP)
         cptr->capabilities |= CAPAB_DOZIP;
 
-    sendto_one(cptr, "SERVER %s 1 :%s", my_name_for_link(me.name, aconn), 
-                                        me.info);
+    if (cptr->serv && cptr->serv->checkconn)
+        sendto_one(cptr, "CAPAB CHECKCONNPROBE");
+    else
+        sendto_one(cptr, "SERVER %s 1 :%s",
+                   my_name_for_link(me.name, aconn), me.info);
 #ifdef DO_IDENTD
     /* Is this the right place to do this?  dunno... -Taner */
     if (!IsDead(cptr))

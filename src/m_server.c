@@ -356,6 +356,18 @@ do_server_estab(aClient *cptr)
 }
 
 static int
+is_checkconn_link(aClient *cptr)
+{
+    if (IsCheckConnProbe(cptr))
+        return 1;
+
+    if (cptr->serv && cptr->serv->checkconn)
+        return 1;
+
+    return 0;
+}
+
+static int
 m_server_estab(aClient *cptr)
 {
     aConnect *aconn;
@@ -506,17 +518,34 @@ m_server_estab(aClient *cptr)
     cptr->serv->up = me.name;
     cptr->serv->aconn = aconn;
 
-    throttle_remove(cipntoa(cptr));
+    if (!is_checkconn_link(cptr))
+        throttle_remove(cipntoa(cptr));
 
 #ifdef HAVE_ENCRYPTION_ON
     if(!CanDoDKEY(cptr) || !WantDKEY(cptr))
+    {
+        if (is_checkconn_link(cptr))
+        {
+            sendto_one(cptr, "ERROR :CHECKCONN validation complete");
+            return exit_client(cptr, cptr, cptr,
+                               "CHECKCONN validation complete");
+        }
+
         return do_server_estab(cptr);
+    }
     else
     {
         SetNegoServer(cptr); /* VERY IMPORTANT THAT THIS IS HERE */
         sendto_one(cptr, "DKEY START");
     }
 #else
+    if (is_checkconn_link(cptr))
+    {
+        sendto_one(cptr, "ERROR :CHECKCONN validation complete");
+        return exit_client(cptr, cptr, cptr,
+                           "CHECKCONN validation complete");
+    }
+
     return do_server_estab(cptr);
 #endif
 
@@ -939,6 +968,14 @@ int m_dkey(aClient *cptr, aClient *sptr, int parc, char *parv[])
             return exit_client(sptr, sptr, sptr, "DKEY EXIT when not in "
                                "proper stage");
         ClearNegoServer(sptr);
+
+        if (is_checkconn_link(sptr))
+        {
+            sendto_one(sptr, "ERROR :CHECKCONN validation complete");
+            return exit_client(sptr, sptr, sptr,
+                               "CHECKCONN validation complete");
+        }
+
         return do_server_estab(sptr);
     }
 #endif

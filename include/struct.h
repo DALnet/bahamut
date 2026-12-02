@@ -260,8 +260,9 @@ typedef struct SServicesTag ServicesTag;
 #define CAPAB_NOQUIT  0x0040 /* noquit support */
 #endif
 #define CAPAB_NICKIPSTR 0x0080 /* Nick IP as a string support */
-#define CAPAB_DOTLS     0x0100 /* server supports TLS encryption */
-#define CAPAB_CHECKCONN 0x0200 /* server supports CHECKCONN probes */
+#define CAPAB_DOTLS          0x0100 /* server supports TLS encryption */
+#define CAPAB_CHECKCONN      0x0200 /* server supports CHECKCONN probes */
+#define CAPAB_CHECKCONNPROBE 0x0400 /* this connection is a CHECKCONN probe */
 
 
 #define SetDKEY(x)	((x)->capabilities |= CAPAB_DKEY)
@@ -278,6 +279,8 @@ typedef struct SServicesTag ServicesTag;
 
 #define SetCheckConn(x) ((x)->capabilities |= CAPAB_CHECKCONN)
 #define CanCheckConn(x) ((x)->capabilities & CAPAB_CHECKCONN)
+#define SetCheckConnProbe(x) ((x)->capabilities |= CAPAB_CHECKCONNPROBE)
+#define IsCheckConnProbe(x) ((x)->capabilities & CAPAB_CHECKCONNPROBE)
 
 #define SetZipCapable(x) ((x)->capabilities |= CAPAB_ZIP)
 #define IsZipCapable(x)	((x)->capabilities & CAPAB_ZIP)
@@ -899,6 +902,7 @@ struct SCheckConn
     char        byuser[USERLEN + 1];
     char        byhost[HOSTLEN + 1];
     char        origin[HOSTLEN + 1];
+    int         server_sent;
 };
 
 struct Server
