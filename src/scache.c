@@ -98,7 +98,7 @@ void list_scache(aClient *cptr, aClient *sptr, int parc, char *parv[])
 	ptr = scache_hash[hash_index];
 	while (ptr) 
 	{
-	    if (ptr->name)
+	    if (*ptr->name)
 		sendto_one(sptr, ":%s NOTICE %s :%s",
 			   me.name, parv[0], ptr->name);
 	    ptr = ptr->next;
