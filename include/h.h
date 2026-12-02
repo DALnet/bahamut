@@ -191,6 +191,7 @@ extern int  	  highest_fd, debuglevel, portnum,
 extern int  	  readcalls, udpfd, resfd;
 extern aClient 	 *add_connection(aListener *, int);
 extern int  	  add_listener(aPort *);
+extern void 	  update_listener(aListener *, aPort *);
 extern void 	  add_local_domain(char *, int);
 extern int  	  check_client(aClient *);
 extern int  	  check_server_init(aClient *);
