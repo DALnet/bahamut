@@ -1439,7 +1439,7 @@ void sendto_ops_lev(int lev, char *pattern, ...)
         VA_COPY(vl2, vl);
         ircsprintf(nbuf, ":%s NOTICE %s :*** %s -- ", me.name, 
                    cptr->name, tmsg);
-        strncat(nbuf, pattern, sizeof(nbuf) - strlen(nbuf));
+        strncat(nbuf, pattern, sizeof(nbuf) - strlen(nbuf) - 1);
         vsendto_one(cptr, nbuf, vl2);
         va_end(vl2);
     }
