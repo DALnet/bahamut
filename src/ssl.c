@@ -269,6 +269,13 @@ int safe_ssl_write(aClient *acptr, const void *buf, int sz)
 {
     int len, ssl_err;
 
+    if ((acptr->flags & FLAGS_SSL_PREACCESS) ||
+        !SSL_is_init_finished(acptr->ssl))
+    {
+	errno = EWOULDBLOCK;
+	return -1;
+    }
+
     len = SSL_write(acptr->ssl, buf, sz);
     if (len <= 0)
     {
