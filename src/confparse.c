@@ -106,8 +106,8 @@ confparse_error(char *problem, int line)
                         current_file);
         if (rehash_sptr)
             sendto_one(rehash_sptr, ":%s NOTICE %s :Conf Error:  %s near line "
-                       "%d of %s", me.name, rehash_sptr->name, problem, line,
-                       current_file);
+                       "%d of %.256s", me.name, rehash_sptr->name, problem,
+                       line, current_file);
 #ifdef USE_SYSLOG
         syslog(LOG_ERR, "Conf Error:  %s near line %d of %s", problem, line,
                          current_file);
@@ -668,8 +668,8 @@ initconf(char *filename, aClient *sptr)
         {
             sendto_realops("Unable to open config file %s", filename);
             if (sptr)
-                sendto_one(sptr, ":%s NOTICE %s :Unable to open config file %s",
-                           me.name, sptr->name, filename);
+                sendto_one(sptr, ":%s NOTICE %s :Unable to open config file "
+                           "%.256s", me.name, sptr->name, filename);
 #ifdef USE_SYSLOG
             syslog(LOG_ERR, "Unable to open config file %s", filename);
 #endif
