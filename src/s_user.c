@@ -2364,8 +2364,11 @@ do_user(char *nick, aClient *cptr, aClient *sptr, char *username, char *host,
 #endif
         strncpyzt(user->host, host, sizeof(user->host));
 #ifdef USER_HOSTMASKING
-        if((uhm_type > 0) && (uhm_umodeh == 1)) sptr->umode |= UMODE_H;
-        else sptr->umode &= ~UMODE_H;
+        if((uhm_type > 0) && (uhm_umodeh == 1) &&
+           !(sptr->lstn && (sptr->lstn->flags & CONF_FLAGS_P_NOHOSTMASK)))
+            sptr->umode |= UMODE_H;
+        else
+            sptr->umode &= ~UMODE_H;
 #endif
 
         user->server = me.name;
