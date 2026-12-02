@@ -54,12 +54,12 @@ ircd: $(OBJECTS)
 	mv version.c version.c.last
 
 install:
-	@if test -f $(INSTALL_DIR)/ircd; then \
-		echo $(MV) $(INSTALL_DIR)/ircd $(INSTALL_DIR)/ircd.old; \
-		$(MV) $(INSTALL_DIR)/ircd $(INSTALL_DIR)/ircd.old; \
+	@if test -f "$(DESTDIR)$(INSTALL_DIR)/ircd"; then \
+		echo $(MV) "$(DESTDIR)$(INSTALL_DIR)/ircd" "$(DESTDIR)$(INSTALL_DIR)/ircd.old"; \
+		$(MV) "$(DESTDIR)$(INSTALL_DIR)/ircd" "$(DESTDIR)$(INSTALL_DIR)/ircd.old"; \
 	fi
-	@echo $(INSTALL_BIN) ircd $(INSTALL_DIR);
-	$(INSTALL_BIN) ircd $(INSTALL_DIR)
+	@echo $(INSTALL_BIN) ircd "$(DESTDIR)$(INSTALL_DIR)";
+	$(INSTALL_BIN) ircd "$(DESTDIR)$(INSTALL_DIR)"
 
 version.c: version.c.SH
 	/bin/sh ./version.c.SH
