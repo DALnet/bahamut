@@ -35,15 +35,15 @@ distclean: clean
 
 install:
 	@for i in $(PROGRAMS); do \
-		if test -f $(DESTDIR)$(INSTALL_DIR)/$$i; then \
-			echo $(MV) $(DESTDIR)$(INSTALL_DIR)/$$i $(DESTDIR)$(INSTALL_DIR)/$$i.old; \
-			$(MV) $(DESTDIR)$(INSTALL_DIR)/$$i $(DESTDIR)$(INSTALL_DIR)/$$i.old; \
+		if test -f "$(DESTDIR)$(INSTALL_DIR)/$$i"; then \
+			echo $(MV) "$(DESTDIR)$(INSTALL_DIR)/$$i" "$(DESTDIR)$(INSTALL_DIR)/$$i.old"; \
+			$(MV) "$(DESTDIR)$(INSTALL_DIR)/$$i" "$(DESTDIR)$(INSTALL_DIR)/$$i.old"; \
 		fi; \
-		echo $(INSTALL_BIN) $$i $(DESTDIR)$(INSTALL_DIR); \
-		$(INSTALL_BIN) $$i $(DESTDIR)$(INSTALL_DIR); \
+		echo $(INSTALL_BIN) $$i "$(DESTDIR)$(INSTALL_DIR)"; \
+		$(INSTALL_BIN) $$i "$(DESTDIR)$(INSTALL_DIR)"; \
 	done
 	$(CP) make-cert.tmpl make-cert.sh
 	cat make-cert.sh | $(SED) s:@@@DPATH@@@:$(INSTALL_DIR):g > make-cert.temp
 	$(MV) make-cert.temp make-cert.sh
-	$(INSTALL_BIN) make-cert.sh $(DESTDIR)$(INSTALL_DIR);
-	$(INSTALL_BIN) make-cert.cnf $(DESTDIR)$(INSTALL_DIR);
+	$(INSTALL_BIN) make-cert.sh "$(DESTDIR)$(INSTALL_DIR)";
+	$(INSTALL_BIN) make-cert.cnf "$(DESTDIR)$(INSTALL_DIR)";
