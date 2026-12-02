@@ -156,6 +156,9 @@ def up(args):
         if port_open(srv["port"]):
             raise SystemExit("port %d is already in use" % srv["port"])
 
+    if os.path.exists(args.dir) and not os.path.exists(
+            os.path.join(args.dir, "network.json")):
+        raise SystemExit("%s exists and is not a testnet run dir" % args.dir)
     shutil.rmtree(args.dir, ignore_errors=True)
     try:
         start_servers(args, ircd)
