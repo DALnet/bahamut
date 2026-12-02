@@ -112,11 +112,19 @@ install: all
 	if test ! -d "$$destdir$(INSTALL_DIR)"; then \
 		echo "Creating directory $$destdir$(INSTALL_DIR)"; \
 		mkdir -p "$$destdir$(INSTALL_DIR)" || exit 1; \
-	fi; \
+	fi
+	@case "$(DESTDIR)" in \
+		""|/*) destdir="$(DESTDIR)";; \
+		*) destdir="$$PWD/$(DESTDIR)";; \
+	esac; \
 	for i in $(INSTDIRS); do \
 		(cd $$i && $(MAKE) DESTDIR="$$destdir" install) || exit 1; \
-	done; \
-	if [ -f modules/install.sh ] ; then \
+	done
+	@if [ -f modules/install.sh ] ; then \
+		case "$(DESTDIR)" in \
+			""|/*) destdir="$(DESTDIR)";; \
+			*) destdir="$$PWD/$(DESTDIR)";; \
+		esac; \
 		echo "Building modules"; \
 		(cd modules && INSTALL_DIR="$$destdir${INSTALL_DIR}" ./install.sh install) || exit 1; \
 	fi
