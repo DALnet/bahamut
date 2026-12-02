@@ -254,28 +254,27 @@ int build_searchopts(aClient *sptr, int parc, char *parv[])
 			 sptr->name, "WHO", "who");
 	      return 0;
 	  }
-	  if(*parv[args] == '@' || *parv[args] == '+')
 	  {
-	      char *cname = parv[args] + 1;
+	      char *cname = parv[args];
 
-              if(*parv[args] == '@')
-	      {
-		  wsopts.channelflags = CHFL_CHANOP;
-		  if(*cname == '+')
-		  {
-		      wsopts.channelflags |= CHFL_VOICE;
-		      cname++;
-		  }
-	      }
-	      else
-		  wsopts.channelflags = CHFL_VOICE;
-
-	      wsopts.channel=find_channel(cname, NullChn);
-	  }
-	  else
-	  {
 	      wsopts.channelflags = 0;
-	      wsopts.channel=find_channel(parv[args],NullChn);
+	      while (*cname == '@' || *cname == '+'
+#ifdef USE_HALFOPS
+		     || *cname == '%'
+#endif
+		    )
+	      {
+		  if (*cname == '@')
+		      wsopts.channelflags |= CHFL_CHANOP;
+#ifdef USE_HALFOPS
+		  else if (*cname == '%')
+		      wsopts.channelflags |= CHFL_HALFOP;
+#endif
+		  else
+		      wsopts.channelflags |= CHFL_VOICE;
+		  cname++;
+	      }
+	      wsopts.channel = find_channel(cname, NullChn);
 	  }
  
 	  if(wsopts.channel==NULL)
@@ -801,10 +800,17 @@ int m_who(aClient *cptr, aClient *sptr, int parc, char *parv[])
 		status[i++]=(ac->user->away==NULL ? 'H' : 'G');
 		status[i]=(IsAnOper(ac) ? '*' : ((IsInvisible(ac) &&
 						  IsOper(sptr)) ? '%' : 0));
-		status[((status[i]) ? ++i : i)]=((cm->flags&CHFL_CHANOP) ? '@'
-						 : ((cm->flags&CHFL_VOICE) ? 
-						    '+' : 0));
-		status[++i]=0;
+		if (status[i])
+		    i++;
+		if (cm->flags & CHFL_CHANOP)
+		    status[i++] = '@';
+#ifdef USE_HALFOPS
+		else if (cm->flags & CHFL_HALFOP)
+		    status[i++] = '%';
+#endif
+		else if (cm->flags & CHFL_VOICE)
+		    status[i++] = '+';
+		status[i] = 0;
 		sendto_one(sptr, getreply(RPL_WHOREPLY), me.name, sptr->name,
 			   wsopts.channel->chname, ac->user->username,
 			   WHO_HOST(sptr,ac), WHO_SERVER(sptr, ac), ac->name, status,
@@ -872,10 +878,17 @@ int m_who(aClient *cptr, aClient *sptr, int parc, char *parv[])
 		status[i++]=(ac->user->away==NULL ? 'H' : 'G');
 		status[i]=(IsAnOper(ac) ? '*' : ((IsInvisible(ac) &&
 						  IsOper(sptr)) ? '%' : 0));
-		status[((status[i]) ? ++i : i)]=((cm->flags&CHFL_CHANOP) ? 
-						 '@' : ((cm->flags&CHFL_VOICE)
-							? '+' : 0));
-		status[++i]=0;
+		if (status[i])
+		    i++;
+		if (cm->flags & CHFL_CHANOP)
+		    status[i++] = '@';
+#ifdef USE_HALFOPS
+		else if (cm->flags & CHFL_HALFOP)
+		    status[i++] = '%';
+#endif
+		else if (cm->flags & CHFL_VOICE)
+		    status[i++] = '+';
+		status[i] = 0;
 		sendto_one(sptr, getreply(RPL_WHOREPLY), me.name, sptr->name,
 			   lp->value.chptr->chname, ac->user->username,
 			   WHO_HOST(sptr,ac),WHO_SERVER(sptr, ac), ac->name,
