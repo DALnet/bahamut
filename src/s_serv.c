@@ -897,6 +897,46 @@ int send_lusers(aClient *cptr, aClient *sptr, int parc, char *parv[])
  * m_connect() - Added by Jto 11 Feb 1989
  ***********************************************************************/
 /*
+ * m_checkconn
+ *     parv[0] = sender prefix
+ *     parv[1] = server name
+ */
+int
+m_checkconn(aClient *cptr, aClient *sptr, int parc, char *parv[])
+{
+    aConnect *aconn;
+
+    if (!IsPrivileged(sptr) ||
+        (MyClient(sptr) && !OPCanGRoute(sptr)))
+    {
+        sendto_one(sptr, err_str(ERR_NOPRIVILEGES),
+                   me.name, parv[0]);
+        return 0;
+    }
+
+    if (parc < 2 || BadPtr(parv[1]))
+    {
+        sendto_one(sptr, err_str(ERR_NEEDMOREPARAMS),
+                   me.name, parv[0], "CHECKCONN");
+        return 0;
+    }
+
+    if (!(aconn = find_aConnect(parv[1])))
+    {
+        sendto_one(sptr,
+                   ":%s NOTICE %s :CHECKCONN: No Connect block found for %s.",
+                   me.name, parv[0], parv[1]);
+        return 0;
+    }
+
+    sendto_one(sptr,
+               ":%s NOTICE %s :CHECKCONN: Connect block found for %s.",
+               me.name, parv[0], aconn->name);
+
+    return 0;
+}
+
+/*
  * * m_connect
  *      parv[0] = sender prefix
  *      parv[1] = servername
@@ -2508,6 +2548,8 @@ m_capab(aClient *cptr, aClient *sptr, int parc, char *parv[])
             SetDKEY(cptr);
         else if (strcmp(parv[i], "TLS") == 0)
             SetTLS(cptr);
+        else if (strcmp(parv[i], "CHECKCONN") == 0)
+            SetCheckConn(cptr);
         else if (strcmp(parv[i], "ZIP") == 0)
             SetZipCapable(cptr);
 #ifdef NOQUIT

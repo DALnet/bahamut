@@ -899,21 +899,21 @@ int completed_connection(aClient * cptr)
 #ifdef HAVE_ENCRYPTION_ON
     if(!(aconn->flags & CONN_DKEY) && !(aconn->flags & CONN_TLS))
     {
-        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT ZIP"
+        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN ZIP"
                          " NICKIP NICKIPSTR TSMODE");
     } else if (aconn->flags & CONN_TLS)
     {
-        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT TLS"
+        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN TLS"
                          " ZIP NICKIP NICKIPSTR TSMODE");
     }
     else
     {
-        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT DKEY"
+        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN DKEY"
                          " ZIP NICKIP NICKIPSTR TSMODE");
         SetWantDKEY(cptr);
     }
 #else
-    sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT ZIP NICKIP NICKIPSTR TSMODE");
+    sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN ZIP NICKIP NICKIPSTR TSMODE");
 #endif
 
     if(aconn->flags & CONN_ZIP)

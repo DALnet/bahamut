@@ -431,19 +431,19 @@ m_server_estab(aClient *cptr)
 #ifdef HAVE_ENCRYPTION_ON
         if(WantDKEY(cptr))
         {
-            sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT DKEY "
+            sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN DKEY "
                        "ZIP NICKIP NICKIPSTR TSMODE");
         } else if (WantTLS(cptr))
         {
-            sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT TLS "
+            sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN TLS "
                        "ZIP NICKIP NICKIPSTR TSMODE");
         }
         else 
         {
-            sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT ZIP NICKIP NICKIPSTR TSMODE");
+            sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN ZIP NICKIP NICKIPSTR TSMODE");
         }
 #else
-        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT ZIP NICKIP NICKIPSTR TSMODE");
+        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN ZIP NICKIP NICKIPSTR TSMODE");
 #endif
 
 

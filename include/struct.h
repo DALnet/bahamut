@@ -260,6 +260,7 @@ typedef struct SServicesTag ServicesTag;
 #endif
 #define CAPAB_NICKIPSTR 0x0080 /* Nick IP as a string support */
 #define CAPAB_DOTLS     0x0100 /* server supports TLS encryption */
+#define CAPAB_CHECKCONN 0x0200 /* server supports CHECKCONN probes */
 
 
 #define SetDKEY(x)	((x)->capabilities |= CAPAB_DKEY)
@@ -273,6 +274,9 @@ typedef struct SServicesTag ServicesTag;
 #define CanDoTLS(x)  ((x)->capabilities & CAPAB_DOTLS)
 #define SetWantTLS(x) ((x)->capabilities |= CAPAB_DOTLS)
 #define WantTLS(x)    ((x)->capabilities & CAPAB_DOTLS)
+
+#define SetCheckConn(x) ((x)->capabilities |= CAPAB_CHECKCONN)
+#define CanCheckConn(x) ((x)->capabilities & CAPAB_CHECKCONN)
 
 #define SetZipCapable(x) ((x)->capabilities |= CAPAB_ZIP)
 #define IsZipCapable(x)	((x)->capabilities & CAPAB_ZIP)
