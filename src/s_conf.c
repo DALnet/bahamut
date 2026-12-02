@@ -624,6 +624,7 @@ is_ip_nothrottle(int family, void *ip, const char *ipstr, int port)
         if (allow->flags & CONF_FLAGS_I_HOST_HAS_AT)
         {
             const char *at = strchr(mask, '@');
+            int is_wild_user = at && (at == mask + 1 && mask[0] == '*');
             int is_webirc = !BadPtr(allow->passwd) &&
                 strncmp(allow->passwd, "webirc.", 7) == 0;
 
@@ -634,10 +635,10 @@ is_ip_nothrottle(int family, void *ip, const char *ipstr, int port)
              * the user part is a pure wildcard (*@...) or this is a
              * WEBIRC gateway allow block with a concrete IP/CIDR mask.
              */
-            if (!(at == mask + 1 && mask[0] == '*') && !is_webirc)
+            if (!is_wild_user && !is_webirc)
                 continue;
             mask = at + 1;
-            if (is_webirc && (strchr(mask, '*') || strchr(mask, '?')))
+            if (!is_wild_user && (strchr(mask, '*') || strchr(mask, '?')))
                 continue;
         }
 
