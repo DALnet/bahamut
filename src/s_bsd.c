@@ -433,7 +433,7 @@ void update_listener(aListener *lptr, aPort *aport)
             family = server.sa.sa_family;
         bits = inet_parse_cidr(family, aport->allow, parsed_ip,
                                sizeof(parsed_ip));
-        if (bits > 0)
+        if (bits >= 0)
         {
             strncpyzt(lptr->allow_string, aport->allow, sizeof(lptr->allow_string));
             memcpy(&lptr->allow_ip, parsed_ip, sizeof(lptr->allow_ip));
@@ -441,7 +441,7 @@ void update_listener(aListener *lptr, aPort *aport)
         }
         else
         {
-            sendto_realops("Invalid ipmask '%s' for port %d on rehash; "
+            sendto_realops("Invalid ipmask '%.128s' for port %d on rehash; "
                            "keeping existing restriction",
                            aport->allow, lptr->port);
         }
