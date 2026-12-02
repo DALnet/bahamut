@@ -26,6 +26,6 @@ if [ ! -r /dev/random -o ! -r /dev/urandom ]; then
         exit 1
     fi
 fi
-openssl req -new -x509 -days 1825 -nodes -config make-cert.cnf -out "$DPATH/ircd.crt" -keyout "$DPATH/ircd.key" $RANDCMD
+openssl req -new -x509 -days 1825 -nodes -config "$DPATH/make-cert.cnf" -out "$DPATH/ircd.crt" -keyout "$DPATH/ircd.key" $RANDCMD
 openssl x509 -subject -dates -fingerprint -noout -in "$DPATH/ircd.crt"
 
