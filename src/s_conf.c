@@ -623,10 +623,22 @@ is_ip_nothrottle(int family, void *ip, const char *ipstr, int port)
         mask = allow->ipmask;
         if (allow->flags & CONF_FLAGS_I_HOST_HAS_AT)
         {
-            mask = strchr(mask, '@');
-            if (!mask)
+            const char *at = strchr(mask, '@');
+            int is_webirc = !BadPtr(allow->passwd) &&
+                strncmp(allow->passwd, "webirc.", 7) == 0;
+
+            if (!at)
                 continue;
-            mask++;
+            /*
+             * Do not strip an ident restriction at accept() time unless
+             * the user part is a pure wildcard (*@...) or this is a
+             * WEBIRC gateway allow block with a concrete IP/CIDR mask.
+             */
+            if (!(at == mask + 1 && mask[0] == '*') && !is_webirc)
+                continue;
+            mask = at + 1;
+            if (is_webirc && (strchr(mask, '*') || strchr(mask, '?')))
+                continue;
         }
 
         if (strchr(mask, '/'))
@@ -635,7 +647,7 @@ is_ip_nothrottle(int family, void *ip, const char *ipstr, int port)
             int bits = inet_parse_cidr(family, (char *)mask, ipbuf,
                                        sizeof(ipbuf));
 
-            if (bits >= 0 && bitncmp(ip, ipbuf, bits) == 0)
+            if (bits > 0 && bitncmp(ip, ipbuf, bits) == 0)
                 return 1;
         }
         else if (match((char *)mask, (char *)ipstr) == 0)
