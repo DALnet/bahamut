@@ -1317,6 +1317,23 @@ void set_listener_non_blocking(int fd, aListener *lptr)
  * is added to the linked list of clients but isnt added to any hash
  * tables yuet since it doesnt have a name.
  */
+static int check_client_ban(aClient *acptr)
+{
+    struct userBan *ban;
+
+    ban = check_userbanned(acptr, UBAN_IP|UBAN_CIDR4|UBAN_WILDUSER, 0);
+    if (ban)
+    {
+        int loc = (ban->flags & UBAN_LOCAL) ? 1 : 0;
+
+        ircstp->is_ref++;
+        ircstp->is_ref_1++;
+        exit_banned_client(acptr, loc, loc ? 'K' : 'A', ban->reason, 0);
+        return 1;
+    }
+    return 0;
+}
+
 aClient *add_connection(aListener *lptr, int fd)
 {
     Link lin;
@@ -1328,7 +1345,6 @@ aClient *add_connection(aListener *lptr, int fd)
 	struct sockaddr_in6 addr6;
     } addr;
     unsigned int len = sizeof(addr);
-    struct userBan *ban;
 
     if (getpeername(fd, &addr.sa, &len) == -1)
     {
@@ -1390,20 +1406,19 @@ aClient *add_connection(aListener *lptr, int fd)
     acptr->lstn = lptr;
     add_client_to_list(acptr);
 
-    ban = check_userbanned(acptr, UBAN_IP|UBAN_CIDR4|UBAN_WILDUSER, 0);
-    if(ban)
+    /*
+     * For SSL ports, defer IP ban / preaccess disconnects until the TLS
+     * handshake completes so clients receive the ban reason over TLS
+     * instead of plaintext ERROR bytes during handshake.
+     */
+    if (!IsSSL(lptr))
     {
-        int loc = (ban->flags & UBAN_LOCAL) ? 1 : 0;
-        
-        ircstp->is_ref++;
-        ircstp->is_ref_1++;
-        exit_banned_client(acptr, loc, loc ? 'K' : 'A', ban->reason, 0);
+        if (check_client_ban(acptr))
+            return NULL;
 
-        return NULL;
+        if (call_hooks(CHOOK_PREACCESS, acptr) == FLUSH_BUFFER)
+            return NULL;
     }
-
-    if(call_hooks(CHOOK_PREACCESS, acptr) == FLUSH_BUFFER)
-        return NULL;
 
     /* do the dns check, if we're thusly configured */
     if(!(lptr->flags & CONF_FLAGS_P_NODNS))
@@ -1472,6 +1487,12 @@ aClient *add_connection(aListener *lptr, int fd)
             free_client(acptr);
             close(fd);
             return NULL;
+        }
+        if (SSL_is_init_finished(acptr->ssl))
+        {
+            if (check_client_ban(acptr) ||
+                call_hooks(CHOOK_PREACCESS, acptr) == FLUSH_BUFFER)
+                return NULL;
         }
     }
 
@@ -1775,6 +1796,13 @@ int readwrite_client(aClient *cptr, int isread, int iswrite)
             if(IsClient(cptr))
                 return exit_client(cptr, cptr, &me, iswrite?"Write Error: SSL Bug #7845":"Read Error: SSL Bug #7845");
             close_connection(cptr);
+            return FLUSH_BUFFER;
+        }
+        if (SSL_is_init_finished(cptr->ssl) && IsUnknown(cptr))
+        {
+            if (check_client_ban(cptr) ||
+                call_hooks(CHOOK_PREACCESS, cptr) == FLUSH_BUFFER)
+                return FLUSH_BUFFER;
         }
         return 1;
     }
