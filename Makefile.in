@@ -105,19 +105,19 @@ depend:
 	done
 
 install: all
-	@if test ! -d $(INSTALL_DIR); then \
-		echo "Creating directory $(INSTALL_DIR)"; \
-		mkdir $(INSTALL_DIR); \
+	@if test ! -d $(DESTDIR)$(INSTALL_DIR); then \
+		echo "Creating directory $(DESTDIR)$(INSTALL_DIR)"; \
+		mkdir -p $(DESTDIR)$(INSTALL_DIR); \
 	fi
 	@for i in $(INSTDIRS); do \
 		cd $$i; \
-		$(MAKE) install; \
+		$(MAKE) DESTDIR="$(DESTDIR)" install; \
 		cd ..; \
 	done
 	@if [ -f modules/install.sh ] ; then \
 		echo "Building modules"; \
 		cd modules; \
-		INSTALL_DIR="${INSTALL_DIR}" ./install.sh install; \
+		INSTALL_DIR="$(DESTDIR)${INSTALL_DIR}" ./install.sh install; \
 		cd ..;\
 	fi
 	@echo ""

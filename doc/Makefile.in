@@ -34,23 +34,23 @@ clean:
 
 install: all
 	@for i in $(FILES); do \
-		if test -f $(INSTALL_DIR)/$$i; then \
-			echo $(MV) $(INSTALL_DIR)/$$i $(INSTALL_DIR)/$$i.old; \
-			$(MV) $(INSTALL_DIR)/$$i $(INSTALL_DIR)/$$i.old; \
+		if test -f $(DESTDIR)$(INSTALL_DIR)/$$i; then \
+			echo $(MV) $(DESTDIR)$(INSTALL_DIR)/$$i $(DESTDIR)$(INSTALL_DIR)/$$i.old; \
+			$(MV) $(DESTDIR)$(INSTALL_DIR)/$$i $(DESTDIR)$(INSTALL_DIR)/$$i.old; \
 		fi; \
-		echo $(INSTALL_DATA) $$i $(INSTALL_DIR); \
-		$(INSTALL_DATA) $$i $(INSTALL_DIR); \
+		echo $(INSTALL_DATA) $$i $(DESTDIR)$(INSTALL_DIR); \
+		$(INSTALL_DATA) $$i $(DESTDIR)$(INSTALL_DIR); \
 	done
 
-	-@if [ ! -f $(INSTALL_DIR)/ircd.motd ] ; then \
+	-@if [ ! -f $(DESTDIR)$(INSTALL_DIR)/ircd.motd ] ; then \
 		echo "ircd.motd does not exist, creating..."; \
-		touch $(INSTALL_DIR)/ircd.motd; \
-		echo "This is the default Bahamut MOTD" >> $(INSTALL_DIR)/ircd.motd; \
+		touch $(DESTDIR)$(INSTALL_DIR)/ircd.motd; \
+		echo "This is the default Bahamut MOTD" >> $(DESTDIR)$(INSTALL_DIR)/ircd.motd; \
 	fi
-	-@if [ ! -f $(INSTALL_DIR)/ircd.smotd ] ; then \
+	-@if [ ! -f $(DESTDIR)$(INSTALL_DIR)/ircd.smotd ] ; then \
 		echo "ircd.smotd does not exist, creating..."; \
-		touch $(INSTALL_DIR)/ircd.smotd; \
-		echo "Usage is governed by the DALnet AUP at <http://www.dal.net/aup/>" >> $(INSTALL_DIR)/ircd.smotd; \
+		touch $(DESTDIR)$(INSTALL_DIR)/ircd.smotd; \
+		echo "Usage is governed by the DALnet AUP at <http://www.dal.net/aup/>" >> $(DESTDIR)$(INSTALL_DIR)/ircd.smotd; \
 	fi
 	
 distclean: clean
