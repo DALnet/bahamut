@@ -220,6 +220,7 @@ extern int 	readwrite_client(aClient *, int, int);
 
 extern char *get_listener_name(aListener *);
 extern int        attach_Iline(aClient *, struct hostent *, char *);
+extern int        is_ip_nothrottle(int, void *, const char *, int);
 extern aConnect  *find_aConnect(char *);
 extern aOper     *find_oper(char *, char *, char *, char *);
 extern aConnect  *find_aConnect_match(char *, char *, char *);

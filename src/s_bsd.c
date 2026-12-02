@@ -1707,15 +1707,19 @@ void accept_connection(aListener *lptr)
         return;
         }
 
+	void *peerip;
+
 	if (addr.sa.sa_family == AF_INET)
 	{
 	    strncpyzt(host, (char *) inetntoa((char *) &addr.addr4.sin_addr),
 		      sizeof(host));
+	    peerip = &addr.addr4.sin_addr;
 	}
 	else if (addr.sa.sa_family == AF_INET6)
 	{
 	    strncpyzt(host, (char *) inet6ntoa((char *) &addr.addr6.sin6_addr),
 		      sizeof(host));
+	    peerip = &addr.addr6.sin6_addr;
 	}
 	else
 	{
@@ -1725,7 +1729,8 @@ void accept_connection(aListener *lptr)
 	}
 
         /* if they are throttled, drop them silently. */
-        if (throttle_check(host, newfd, NOW) == 0)
+        if (!is_ip_nothrottle(addr.sa.sa_family, peerip, host, lptr->port) &&
+            throttle_check(host, newfd, NOW) == 0)
         {
             ircstp->is_ref++;
             ircstp->is_throt++;
