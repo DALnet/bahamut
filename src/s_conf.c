@@ -2247,6 +2247,8 @@ merge_ports()
             old_port->allow = aport->allow;
             old_port->flags = aport->flags;
             old_port->legal = 1;
+            if (old_port->lstn)
+                update_listener(old_port->lstn, old_port);
             MyFree(aport->address);
             MyFree(aport);
         }
