@@ -602,6 +602,48 @@ attach_Iline(aClient *cptr, struct hostent *hp, char *sockhost)
     return -1;          /* no match */
 }
 
+int
+is_ip_nothrottle(int family, void *ip, const char *ipstr, int port)
+{
+    aAllow *allow;
+
+    for (allow = allows; allow; allow = allow->next)
+    {
+        const char *mask;
+
+        if (allow->legal == -1)
+            continue;
+        if (!(allow->flags & CONF_FLAGS_NOTHROTTLE))
+            continue;
+        if (allow->port && allow->port != port)
+            continue;
+        if (!(allow->flags & CONF_FLAGS_I_MATCH_HOST) || !allow->ipmask)
+            continue;
+
+        mask = allow->ipmask;
+        if (allow->flags & CONF_FLAGS_I_HOST_HAS_AT)
+        {
+            mask = strchr(mask, '@');
+            if (!mask)
+                continue;
+            mask++;
+        }
+
+        if (strchr(mask, '/'))
+        {
+            char ipbuf[16];
+            int bits = inet_parse_cidr(family, (char *)mask, ipbuf,
+                                       sizeof(ipbuf));
+
+            if (bits >= 0 && bitncmp(ip, ipbuf, bits) == 0)
+                return 1;
+        }
+        else if (match((char *)mask, (char *)ipstr) == 0)
+            return 1;
+    }
+    return 0;
+}
+
 /*
  * rewrote to remove the "ONE" lamity *BLEH* I agree with comstud on
  * this one. - Dianora
