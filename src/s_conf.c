@@ -1341,6 +1341,7 @@ confadd_port(cVar *vars[], int lnum)
                     case 'S': x->flags |= CONF_FLAGS_P_SSL; break;
                     case 'n': x->flags |= CONF_FLAGS_P_NODNS; break;
                     case 'i': x->flags |= CONF_FLAGS_P_NOIDENT; break;
+                    case 'h': x->flags |= CONF_FLAGS_P_NOHOSTMASK; break;
                     default:
                         confparse_error("Unknown port flag", lnum);
                         free_port(x);
@@ -2682,6 +2683,8 @@ char *pflagtotext(int pflags)
         res[len++] = 'n';
     if(pflags & CONF_FLAGS_P_NOIDENT)
         res[len++] = 'i';
+    if(pflags & CONF_FLAGS_P_NOHOSTMASK)
+        res[len++] = 'h';
 
     if(!len)
         res[len++] = '-';
