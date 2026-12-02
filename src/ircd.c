@@ -372,7 +372,7 @@ static time_t try_connections(time_t currenttime)
             (*pconn = con_conn)->next = 0;
         }
         if (connect_server(con_conn, (aClient *) NULL,
-                           (struct hostent *) NULL) == 0)
+                           (struct hostent *) NULL, NULL) == 0)
             sendto_gnotice("from %s: Connection to %s activated.", me.name,
                            con_conn->name);
     }

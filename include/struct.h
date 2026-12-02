@@ -113,6 +113,7 @@ typedef struct Client aClient;
 typedef struct Channel aChannel;
 typedef struct User anUser;
 typedef struct Server aServer;
+typedef struct SCheckConn CheckConn;
 typedef struct SLink Link;
 typedef struct SLinkD DLink;
 typedef struct ChanLink chanMember;
@@ -891,6 +892,15 @@ struct User
     aAllow     *allow;
 };
 
+struct SCheckConn
+{
+    aConnect   *aconn;
+    char        bynick[NICKLEN + 1];
+    char        byuser[USERLEN + 1];
+    char        byhost[HOSTLEN + 1];
+    char        origin[HOSTLEN + 1];
+};
+
 struct Server
 {
     char       *up;		  /* Pointer to scache name */
@@ -898,6 +908,7 @@ struct Server
     char        byuser[USERLEN + 1];
     char        byhost[HOSTLEN + 1];
     aConnect   *aconn;		        /* N-line pointer for this server */
+    CheckConn   *checkconn;           /* CHECKCONN probe state */
     int         dkey_flags; 	    /* dkey flags */
 #ifdef HAVE_ENCRYPTION_ON
     void       *sessioninfo_in;   /* pointer to opaque sessioninfo structure */
@@ -1232,6 +1243,7 @@ struct SLink
 	aClient    *cptr;
 	aChannel   *chptr;
 	aConnect   *aconn;	/* here for resolver purposes */
+        CheckConn  *checkconn;   /* CHECKCONN resolver context */
 	aBan       *banptr;
 	aWatch *wptr;
 	char       *cp;
@@ -1441,6 +1453,7 @@ struct FlagList
 #define	ASYNC_CONNECT	1
 #define	ASYNC_CONF	2
 #define	ASYNC_SERVER	3
+#define    ASYNC_CHECKCONN 4
 
 /* misc variable externs */
 

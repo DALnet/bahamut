@@ -1030,7 +1030,7 @@ m_connect(aClient *cptr, aClient *sptr, int parc, char *parv[])
 #endif
 
     aconn->port = port;
-    switch (retval = connect_server(aconn, sptr, NULL))
+    switch (retval = connect_server(aconn, sptr, NULL, NULL))
     {
         case 0:
             if (aconn->flags & CONN_TLS) 

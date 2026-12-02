@@ -1845,7 +1845,7 @@ int readwrite_client(aClient *cptr, int isread, int iswrite)
 }
 
 /* connect_server */
-int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
+int connect_server(aConnect *aconn, aClient * by, struct hostent *hp, CheckConn *check)
 {
     struct sockaddr *svp;
     aClient *cptr, *c2ptr;
@@ -1875,6 +1875,8 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
             sendto_one(by, ":%s NOTICE %s :Server %s already present from %s",
                        me.name, by->name, aconn->name,
                        get_client_name(c2ptr, HIDEME));
+        if (check)
+            MyFree(check);
         return -1;
     }
 
@@ -1886,8 +1888,16 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
     {
         Link lin;
 
-        lin.flags = ASYNC_CONNECT;
-        lin.value.aconn = aconn;
+        if (check)
+        {
+            lin.flags = ASYNC_CHECKCONN;
+            lin.value.checkconn = check;
+        }
+        else
+        {
+            lin.flags = ASYNC_CONNECT;
+            lin.value.aconn = aconn;
+        }
         nextdnscheck = 1;
         s = (char *) strchr(aconn->host, '@');
         s++;            /* should NEVER be NULL */
@@ -1938,6 +1948,8 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
             close(cptr->fd);
         cptr->fd = -2;
         free_client(cptr);
+        if (check)
+            MyFree(check);
         return -1;
     }
     
@@ -1957,6 +1969,8 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
         errno = errtmp;
         if (errno == EINTR)
             errno = ETIMEDOUT;
+        if (check)
+            MyFree(check);
         return -1;
     }
     
@@ -1971,6 +1985,8 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
             close(cptr->fd);
             cptr->fd = -2;
             free_client(cptr);
+            if (check)
+                MyFree(check);
             return -1;
         }
 
@@ -1989,15 +2005,35 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
             close(cptr->fd);
             cptr->fd = -2;
             free_client(cptr);
+            if (check)
+                MyFree(check);
             return -1;
         }
     }
 
     make_server(cptr);
     cptr->serv->aconn = aconn;
+
+    if (check)
+    {
+        cptr->serv->checkconn = check;
+        check = NULL;
+    }
     
     /* The socket has been connected or connect is in progress. */
-    if (by && IsPerson(by))
+    if (cptr->serv->checkconn)
+    {
+        strncpyzt(cptr->serv->bynick,
+                  cptr->serv->checkconn->bynick,
+                  sizeof(cptr->serv->bynick));
+        strncpyzt(cptr->serv->byuser,
+                  cptr->serv->checkconn->byuser,
+                  sizeof(cptr->serv->byuser));
+        strncpyzt(cptr->serv->byhost,
+                  cptr->serv->checkconn->byhost,
+                  sizeof(cptr->serv->byhost));
+    }
+    else if (by && IsPerson(by))
     {
         strcpy(cptr->serv->bynick, by->name);
         strcpy(cptr->serv->byuser, by->user->username);
@@ -2276,12 +2312,39 @@ void do_dns_async()
 		    aconn->ipnum_family = hp->h_addrtype;
                     memcpy((char *) &aconn->ipnum, hp->h_addr_list[0], hp->h_length);
 
-                    connect_server(aconn, NULL, hp);
+                    connect_server(aconn, NULL, hp, NULL);
                 }
                 else
                     sendto_ops("Connect to %s failed: host lookup",
                                 (aconn) ? aconn->host : "unknown");
                 break;
+
+            case ASYNC_CHECKCONN:
+            {
+                CheckConn *check = ln.value.checkconn;
+
+                if (hp && check && check->aconn)
+                {
+                    aconn = check->aconn;
+                    aconn->ipnum_family = hp->h_addrtype;
+                    memcpy((char *) &aconn->ipnum,
+                           hp->h_addr_list[0], hp->h_length);
+
+                    connect_server(aconn, NULL, hp, check);
+                }
+                else
+                {
+                    sendto_ops("CHECKCONN to %s failed: host lookup",
+                               (check && check->aconn) ?
+                               check->aconn->host : "unknown");
+
+                    if (check)
+                        MyFree(check);
+                }
+                break;
+            }
+
+
             case ASYNC_CONF:
                 aconn = ln.value.aconn;
                 if (hp && aconn)
