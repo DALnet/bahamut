@@ -864,6 +864,13 @@ confadd_connect(cVar *vars[], int lnum)
             x->flags = 0;
             for (m=(*tmp->value) ? tmp->value : m; *m; m++)
             {
+                if (*m == 'E')
+                {
+                    confparse_error("Flag E (DKEY) is no longer supported, "
+                                    "use S (TLS)", lnum);
+                    free_connect(x);
+                    return -1;
+                }
                 for (i=server_info; (flag = *i); i+=2)
                 if (*m==(char)(*(i+1)))
                 {
