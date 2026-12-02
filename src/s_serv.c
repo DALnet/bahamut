@@ -334,7 +334,7 @@ int m_svinfo(aClient *cptr, aClient *sptr, int parc, char *parv[])
 
     tmptime = time(NULL);
     theirtime = atol(parv[4]);
-    deltat = abs(theirtime - tmptime);
+    deltat = labs(theirtime - tmptime);
 
     if (deltat > tsmaxdelta)
     {
