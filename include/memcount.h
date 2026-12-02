@@ -125,16 +125,6 @@ typedef struct {
     void      *e_hash;
 } MCclones;
 
-#ifdef HAVE_ENCRYPTION_ON
-/* dh.c */
-typedef struct {
-    const char *file;
-
-    /* referenced externally */
-    u_long m_dhsession_size;
-} MCdh;
-#endif
-
 /* fds.c */
 typedef struct {
     const char *file;
@@ -252,16 +242,6 @@ typedef struct {
 } MCprobability;
 #endif
 
-#ifdef HAVE_ENCRYPTION_ON
-/* rc4.c */
-typedef struct {
-    const char *file;
-
-    /* referenced externally */
-    u_long m_rc4state_size;
-} MCrc4;
-#endif
-
 /* res.c */
 typedef struct {
     const char *file;
@@ -347,10 +327,6 @@ typedef struct {
     int e_invite_links;
     int e_silence_links;
     int e_dccallow_links;
-#ifdef HAVE_ENCRYPTION_ON
-    int e_dh_sessions;
-    int e_rc4states;
-#endif
     int e_zipin_sessions;
     int e_zipout_sessions;
 
@@ -475,9 +451,6 @@ u_long memcount_blalloc(MCblalloc *);
 u_long memcount_channel(MCchannel *);
 u_long memcount_clientlist(MCclientlist *);
 u_long memcount_clones(MCclones *);
-#ifdef HAVE_ENCRYPTION_ON
-u_long memcount_dh(MCdh *);
-#endif
 u_long memcount_fds(MCfds *);
 u_long memcount_hash(MChash *);
 u_long memcount_hide(MChide *);
@@ -489,9 +462,6 @@ u_long memcount_modules(MCmodules *);
 u_long memcount_parse(MCparse *);
 #ifdef RWHO_PROBABILITY
 u_long memcount_probability(MCprobability *);
-#endif
-#ifdef HAVE_ENCRYPTION_ON
-u_long memcount_rc4(MCrc4 *);
 #endif
 u_long memcount_res(MCres *);
 u_long memcount_s_bsd(MCs_bsd *);

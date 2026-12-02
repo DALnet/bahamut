@@ -55,7 +55,6 @@ extern void *sbrk(intptr_t increment);
 #include "inet.h"
 #include "h.h"
 #include "patchlevel.h"
-#include "dh.h"
 
 #include "throttle.h"
 #include "userban.h"
@@ -821,15 +820,6 @@ main(int argc, char *argv[])
 
     init_globals();
 
-#ifdef HAVE_ENCRYPTION_ON
-    printf("Initializing Encryption...");
-    if(dh_init() == -1)
-    {
-        printf("\n\nEncryption Init failed!\n\n");
-        return 0;
-    }
-#endif
-    
     motd = (aMotd *) NULL;
     helpfile = (aMotd *) NULL;
     shortmotd = NULL;

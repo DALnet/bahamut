@@ -3,7 +3,6 @@ RM=@RM@
 MV=@MV@
 IRCDLIBS=@LIBS@
 ENGINE=@SENGINE@
-CRYPTO=@ENCRYPT_SRC@
 INSTALL=@INSTALL@
 INSTALL_BIN=@INSTALL_PROGRAM@
 INSTALL_DIR=@INSTALL_DIR@
@@ -24,8 +23,8 @@ SOURCES = blalloc.c bsd.c channel.c clientlist.c clones.c confparse.c \
           probability.c res.c s_auth.c s_bsd.c s_conf.c s_debug.c s_err.c \
           s_misc.c s_numeric.c s_serv.c s_user.c sbuf.c scache.c send.c \
           struct.c support.c throttle.c userban.c whowas.c zlink.c ssl.c \
-	  bitncmp.c inet_parse_cidr.c m_webirc.c spamfilter.c \
-          $(ENGINE) $(CRYPTO) $(RES_SRC)
+	  bitncmp.c inet_parse_cidr.c m_webirc.c spamfilter.c caps.c \
+          $(ENGINE) $(RES_SRC)
 
 OBJECTS = $(SOURCES:.c=.o) version.o
 
@@ -131,7 +130,7 @@ ircd.o: ircd.c ../include/struct.h ../include/config.h ../include/setup.h \
   ../include/common.h ../include/numeric.h ../include/msg.h \
   ../include/inet.h ../include/h.h ../include/send.h ../include/fdlist.h \
   ../include/ircsprintf.h ../include/find.h ../include/patchlevel.h \
-  ../include/dh.h ../include/throttle.h ../include/queue.h \
+  ../include/throttle.h ../include/queue.h \
   ../include/userban.h ../include/clones.h ../include/hooks.h \
   ../include/fds.h ../include/memcount.h ../include/blalloc.h
 klines.o: klines.c ../include/struct.h ../include/config.h \
@@ -139,13 +138,11 @@ klines.o: klines.c ../include/struct.h ../include/config.h \
   ../include/sbuf.h ../include/common.h ../include/h.h ../include/send.h \
   ../include/fdlist.h ../include/ircsprintf.h ../include/find.h \
   ../include/userban.h ../include/numeric.h ../include/memcount.h
-libcrypto-compat.o: libcrypto-compat.c ../include/libcrypto-compat.h \
-  ../include/struct.h
 list.o: list.c ../include/struct.h ../include/config.h ../include/setup.h \
   ../include/defs.h ../include/sys.h ../include/hash.h ../include/sbuf.h \
   ../include/common.h ../include/h.h ../include/send.h \
   ../include/fdlist.h ../include/ircsprintf.h ../include/find.h \
-  ../include/numeric.h ../include/blalloc.h ../include/dh.h \
+  ../include/numeric.h ../include/blalloc.h \
   ../include/zlink.h ../include/memcount.h ../include/throttle.h \
   ../include/queue.h
 m_nick.o: m_nick.c ../include/struct.h ../include/config.h \
@@ -164,7 +161,7 @@ m_server.o: m_server.c ../include/struct.h ../include/config.h \
   ../include/setup.h ../include/defs.h ../include/sys.h ../include/hash.h \
   ../include/sbuf.h ../include/common.h ../include/numeric.h \
   ../include/h.h ../include/send.h ../include/fdlist.h \
-  ../include/ircsprintf.h ../include/find.h ../include/dh.h \
+  ../include/ircsprintf.h ../include/find.h \
   ../include/userban.h ../include/zlink.h ../include/throttle.h \
   ../include/queue.h ../include/clones.h
 m_services.o: m_services.c ../include/struct.h ../include/config.h \
@@ -208,7 +205,7 @@ packet.o: packet.c ../include/struct.h ../include/config.h \
   ../include/setup.h ../include/defs.h ../include/sys.h ../include/hash.h \
   ../include/sbuf.h ../include/common.h ../include/msg.h ../include/h.h \
   ../include/send.h ../include/fdlist.h ../include/ircsprintf.h \
-  ../include/find.h ../include/dh.h ../include/zlink.h
+  ../include/find.h ../include/zlink.h
 parse.o: parse.c ../include/struct.h ../include/config.h \
   ../include/setup.h ../include/defs.h ../include/sys.h ../include/hash.h \
   ../include/sbuf.h ../include/common.h ../include/numeric.h \
@@ -279,7 +276,7 @@ s_serv.o: s_serv.c ../include/struct.h ../include/config.h \
   ../include/setup.h ../include/defs.h ../include/sys.h ../include/hash.h \
   ../include/sbuf.h ../include/common.h ../include/numeric.h \
   ../include/msg.h ../include/channel.h ../include/nameser.h \
-  ../include/resolv.h ../include/dh.h ../include/zlink.h \
+  ../include/resolv.h ../include/zlink.h \
   ../include/userban.h ../include/h.h ../include/send.h \
   ../include/fdlist.h ../include/ircsprintf.h ../include/find.h \
   ../include/throttle.h ../include/queue.h ../include/clones.h \
@@ -308,7 +305,7 @@ send.o: send.c ../include/struct.h ../include/config.h ../include/setup.h \
   ../include/defs.h ../include/sys.h ../include/hash.h ../include/sbuf.h \
   ../include/common.h ../include/h.h ../include/send.h \
   ../include/fdlist.h ../include/ircsprintf.h ../include/find.h \
-  ../include/numeric.h ../include/dh.h ../include/zlink.h \
+  ../include/numeric.h ../include/zlink.h \
   ../include/fds.h ../include/memcount.h ../include/blalloc.h \
   ../include/throttle.h ../include/queue.h
 struct.o: struct.c ../include/struct.h ../include/config.h \
@@ -345,17 +342,6 @@ whowas.o: whowas.c ../include/struct.h ../include/config.h \
   ../include/ircsprintf.h ../include/find.h ../include/memcount.h \
   ../include/blalloc.h ../include/throttle.h ../include/queue.h
 
-dh.o: dh.c ../include/memcount.h ../include/struct.h ../include/config.h \
-  ../include/setup.h ../include/defs.h ../include/sys.h ../include/hash.h \
-  ../include/sbuf.h ../include/h.h ../include/send.h ../include/fdlist.h \
-  ../include/ircsprintf.h ../include/find.h ../include/blalloc.h \
-  ../include/throttle.h ../include/queue.h ../include/dh.h
-rc4.o: rc4.c ../include/memcount.h ../include/struct.h \
-  ../include/config.h ../include/setup.h ../include/defs.h \
-  ../include/sys.h ../include/hash.h ../include/sbuf.h ../include/h.h \
-  ../include/send.h ../include/fdlist.h ../include/ircsprintf.h \
-  ../include/find.h ../include/blalloc.h ../include/throttle.h \
-  ../include/queue.h
 zlink.o: zlink.c ../include/memcount.h \
   ../include/struct.h ../include/config.h ../include/setup.h \
   ../include/defs.h ../include/sys.h ../include/hash.h ../include/sbuf.h \
