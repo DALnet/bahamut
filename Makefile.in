@@ -41,15 +41,12 @@ build:
 		sh configure; \
 	fi
 	@for i in $(SUBDIRS); do \
-		echo "Building $$i";\
-		cd $$i;\
-		${MAKE} build; cd ..;\
+		echo "Building $$i"; \
+		(cd $$i && ${MAKE} build) || exit 1; \
 	done
 	@if [ -f modules/install.sh ] ; then \
 		echo "Building modules"; \
-		cd modules; \
-		INSTALL_DIR="${INSTALL_DIR}" ./install.sh build; \
-		cd ..;\
+		(cd modules && INSTALL_DIR="${INSTALL_DIR}" ./install.sh build) || exit 1; \
 	fi
 	@echo "******************************************************************************"
 	@echo "* For help with bahamut, please refer to http://bahamut.dal.net/             *"
@@ -60,17 +57,15 @@ build:
 
 profile:
 	@for i in $(SUBDIRS); do \
-		echo "Building $$i [profile]";\
-		cd $$i;\
-		${MAKE} profile; cd ..;\
+		echo "Building $$i [profile]"; \
+		(cd $$i && ${MAKE} profile) || exit 1; \
 	done
 
 clean:
 	${RM} -f *~ core
 	@for i in $(CLEANSUBDIRS); do \
-		echo "Cleaning $$i";\
-		cd $$i;\
-		${MAKE} clean; cd ..;\
+		echo "Cleaning $$i"; \
+		(cd $$i && ${MAKE} clean) || exit 1; \
 	done
 	-@if [ -f include/setup.h ] ; then \
 	echo "To really restart installation, make distclean" ; \
@@ -79,9 +74,8 @@ clean:
 fullclean:
 	${RM} -f *~ core
 	@for i in $(SUBDIRS); do \
-		echo "Cleaning $$i";\
-		cd $$i;\
-		${MAKE} clean; cd ..;\
+		echo "Cleaning $$i"; \
+		(cd $$i && ${MAKE} clean) || exit 1; \
 	done
 	-@if [ -f include/setup.h ] ; then \
 	echo "To really restart installation, make distclean" ; \
@@ -92,16 +86,14 @@ distclean:
 	${RM} -f config.status config.cache config.log
 	cd include; ${RM} -f setup.h *~ *.rej *.orig options.h; cd ..
 	@for i in $(SUBDIRS); do \
-		echo "Cleaning $$i";\
-		cd $$i;\
-		${MAKE} distclean; cd ..;\
+		echo "Cleaning $$i"; \
+		(cd $$i && ${MAKE} distclean) || exit 1; \
 	done
 
 depend:
 	@for i in $(SUBDIRS); do \
-		echo "Making dependencies in $$i";\
-		cd $$i;\
-		${MAKE} depend; cd ..;\
+		echo "Making dependencies in $$i"; \
+		(cd $$i && ${MAKE} depend) || exit 1; \
 	done
 
 install: all
@@ -110,15 +102,11 @@ install: all
 		mkdir $(INSTALL_DIR); \
 	fi
 	@for i in $(INSTDIRS); do \
-		cd $$i; \
-		$(MAKE) install; \
-		cd ..; \
+		(cd $$i && $(MAKE) install) || exit 1; \
 	done
 	@if [ -f modules/install.sh ] ; then \
 		echo "Building modules"; \
-		cd modules; \
-		INSTALL_DIR="${INSTALL_DIR}" ./install.sh install; \
-		cd ..;\
+		(cd modules && INSTALL_DIR="${INSTALL_DIR}" ./install.sh install) || exit 1; \
 	fi
 	@echo ""
 	@echo "Now edit $(INSTALL_DIR)/template.conf"
