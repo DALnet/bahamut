@@ -246,6 +246,7 @@ typedef struct SServicesTag ServicesTag;
 #define FLAGS_ZIPPED_OUT   0x8000000 /* This link is gzipped. */
 #define FLAGS_SSL          0x10000000 /* client is using SSL */
 #define FLAGS_SPOOFED      0x20000000 /* User's host was spoofed (via SVSHOST) */
+#define FLAGS_SSL_PREACCESS 0x40000000 /* Defer preaccess/ban check until SSL init completes */
 
 /* Capabilities of the ircd or clients */
 
