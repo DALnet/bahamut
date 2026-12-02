@@ -21,6 +21,8 @@ all: mkpasswd
 
 build: all
 
+depend:
+
 mkpasswd: $(mkpasswd_OBJECTS)
 	$(CC) $(LDFLAGS) -o mkpasswd $(mkpasswd_OBJECTS) $(IRCDLIBS)
 
