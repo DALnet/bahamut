@@ -400,13 +400,13 @@ static int fatal_ssl_error(int ssl_error, int where, aClient *sptr)
     sendto_realops_lev(DEBUG_LEV, "%s to "
 		"%s!%s@%s aborted with%serror (%s). [%s]", 
 		ssl_func, *sptr->name ? sptr->name : "<unknown>",
-		(sptr->user && sptr->user->username) ? sptr->user->
+		(sptr->user && *sptr->user->username) ? sptr->user->
 		username : "<unregistered>", sptr->sockhost,
 		(errno > 0) ? " " : " no ", errstr, ssl_errstr);
 #ifdef USE_SYSLOG
     syslog(LOG_ERR, "SSL error in %s for %s!%s@%s: %s [%s]", ssl_func,
             *sptr->name ? sptr->name : "<unknown>",
-            (sptr->user && sptr->user->username) ? sptr->user->
+            (sptr->user && *sptr->user->username) ? sptr->user->
             username : "<unregistered>", sptr->sockhost,
             errstr, ssl_errstr);
 #endif
