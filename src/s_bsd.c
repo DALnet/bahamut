@@ -1419,6 +1419,10 @@ aClient *add_connection(aListener *lptr, int fd)
         if (call_hooks(CHOOK_PREACCESS, acptr) == FLUSH_BUFFER)
             return NULL;
     }
+    else
+    {
+        acptr->flags |= FLAGS_SSL_PREACCESS;
+    }
 
     /* do the dns check, if we're thusly configured */
     if(!(lptr->flags & CONF_FLAGS_P_NODNS))
@@ -1488,8 +1492,10 @@ aClient *add_connection(aListener *lptr, int fd)
             close(fd);
             return NULL;
         }
-        if (SSL_is_init_finished(acptr->ssl))
+        if (SSL_is_init_finished(acptr->ssl) &&
+            (acptr->flags & FLAGS_SSL_PREACCESS))
         {
+            acptr->flags &= ~FLAGS_SSL_PREACCESS;
             if (check_client_ban(acptr) ||
                 call_hooks(CHOOK_PREACCESS, acptr) == FLUSH_BUFFER)
                 return NULL;
@@ -1798,13 +1804,24 @@ int readwrite_client(aClient *cptr, int isread, int iswrite)
             close_connection(cptr);
             return FLUSH_BUFFER;
         }
-        if (SSL_is_init_finished(cptr->ssl) && IsUnknown(cptr))
+        if (SSL_is_init_finished(cptr->ssl) &&
+            (cptr->flags & FLAGS_SSL_PREACCESS))
         {
+            cptr->flags &= ~FLAGS_SSL_PREACCESS;
             if (check_client_ban(cptr) ||
                 call_hooks(CHOOK_PREACCESS, cptr) == FLUSH_BUFFER)
                 return FLUSH_BUFFER;
         }
         return 1;
+    }
+
+    if ((cptr->flags & FLAGS_SSL_PREACCESS) && cptr->ssl &&
+        SSL_is_init_finished(cptr->ssl))
+    {
+        cptr->flags &= ~FLAGS_SSL_PREACCESS;
+        if (check_client_ban(cptr) ||
+            call_hooks(CHOOK_PREACCESS, cptr) == FLUSH_BUFFER)
+            return FLUSH_BUFFER;
     }
 
     if(iswrite)
