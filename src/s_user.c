@@ -4391,12 +4391,6 @@ memcount_s_user(MCs_user *mc)
             mc->servers.c++;
             mc->servers.m += sizeof(aServer);
 
-#ifdef HAVE_ENCRYPTION_ON
-            if (acptr->serv->rc4_in)
-                mc->e_rc4states++;
-            if (acptr->serv->rc4_out)
-                mc->e_rc4states++;
-#endif
             if (acptr->serv->zip_in)
                 mc->e_zipin_sessions++;
             if (acptr->serv->zip_out)

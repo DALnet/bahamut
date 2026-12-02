@@ -242,8 +242,6 @@ typedef struct SServicesTag ServicesTag;
 #define FLAGS_SERV_NEGO	   0x800000  /* This is a server that has passed
 				       * connection tests, but is a stat < 0
 				       * for handshake purposes */
-#define FLAGS_RC4IN        0x1000000  /* This link is rc4 encrypted. */
-#define FLAGS_RC4OUT       0x2000000  /* This link is rc4 encrypted. */
 #define FLAGS_ZIPPED_IN	   0x4000000  /* This link is gzipped. */
 #define FLAGS_ZIPPED_OUT   0x8000000 /* This link is gzipped. */
 #define FLAGS_SSL          0x10000000 /* client is using SSL */
@@ -415,12 +413,6 @@ typedef struct SServicesTag ServicesTag;
 #define SetNegoServer(x)	((x)->flags |= FLAGS_SERV_NEGO)
 #define IsNegoServer(x)		((x)->flags & FLAGS_SERV_NEGO)
 #define ClearNegoServer(x)	((x)->flags &= ~FLAGS_SERV_NEGO)
-#define IsRC4OUT(x)		((x)->flags & FLAGS_RC4OUT)
-#define SetRC4OUT(x)		((x)->flags |= FLAGS_RC4OUT)
-#define IsRC4IN(x)		((x)->flags & FLAGS_RC4IN)
-#define SetRC4IN(x)		((x)->flags |= FLAGS_RC4IN)
-#define RC4EncLink(x)		(((x)->flags & (FLAGS_RC4IN|FLAGS_RC4OUT)) ==\
-                                 (FLAGS_RC4IN|FLAGS_RC4OUT))
 
 #define ZipIn(x)		((x)->flags & FLAGS_ZIPPED_IN)
 #define SetZipIn(x)		((x)->flags |= FLAGS_ZIPPED_IN)
@@ -868,13 +860,6 @@ struct Server
     char        byuser[USERLEN + 1];
     char        byhost[HOSTLEN + 1];
     aConnect   *aconn;		        /* N-line pointer for this server */
-    int         dkey_flags; 	    /* dkey flags */
-#ifdef HAVE_ENCRYPTION_ON
-    void       *sessioninfo_in;   /* pointer to opaque sessioninfo structure */
-    void       *sessioninfo_out;  /* pointer to opaque sessioninfo structure */
-    void       *rc4_in;           /* etc */
-    void       *rc4_out;          /* etc */
-#endif
     void       *zip_out;
     void       *zip_in;
     int         uflags;           /* U:lined flags */
@@ -1422,7 +1407,6 @@ extern char *generation, *creation;
 /* misc defines */
 
 #define ZIP_NEXT_BUFFER -4
-#define RC4_NEXT_BUFFER -3
 #define	FLUSH_BUFFER	-2
 #define	COMMA		","
 

@@ -21,7 +21,6 @@
 #include "sys.h"
 #include "numeric.h"
 #include "h.h"
-#include "dh.h"
 #include "userban.h"
 #include "zlink.h"
 #include "throttle.h"
@@ -175,7 +174,7 @@ do_server_estab(aClient *cptr)
 
     sendto_gnotice("from %s: Link with %s established, states:%s%s%s%s",
                    me.name, inpath, ZipOut(cptr) ? " Output-compressed" : "",
-                   (IsSSL(cptr)  || RC4EncLink(cptr)) ? " encrypted" : "",
+                   IsSSL(cptr) ? " encrypted" : "",
                    IsULine(cptr) ? " ULined" : "",
                    DoesTS(cptr) ? " TS" : " Non-TS");
 

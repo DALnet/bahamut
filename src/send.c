@@ -24,7 +24,6 @@
 #include "h.h"
 #include <stdio.h>
 #include "numeric.h"
-#include "dh.h"
 #include "zlink.h"
 #include "fds.h"
 #include "memcount.h"
@@ -45,16 +44,6 @@ static char sendbuf[2048];
 static char remotebuf[2048];
 static char selfbuf[256];
 static int  send_message(aClient *, char *, int, void*);
-
-#ifdef HAVE_ENCRYPTION_ON
-/*
- * WARNING:
- * Please be aware that if you are using both encryption
- * and ziplinks, rc4buf in send.c MUST be the same size
- * as zipOutBuf in zlink.c!
- */
-static char rc4buf[16384];
-#endif
 
 static int  sentalong[MAXCONNECTIONS];
 static int  sent_serial;
@@ -135,7 +124,7 @@ static int send_message(aClient *to, char *msg, int len, void* sbuf)
     if (to->from)
         to = to->from;
 
-    flag = (!sbuf || ZipOut(to) || IsRC4OUT(to)) ? 1 : 0;
+    flag = (!sbuf || ZipOut(to)) ? 1 : 0;
 
     if (flag == 1)
     {
@@ -222,15 +211,6 @@ static int send_message(aClient *to, char *msg, int len, void* sbuf)
         if(len == 0)
             return 0;
     }
-
-#ifdef HAVE_ENCRYPTION_ON
-    if(IsRC4OUT(to))
-    {
-        /* don't destroy the data in 'msg' */
-        rc4_process_stream_to_buf(to->serv->rc4_out, msg, rc4buf, len);
-        msg = rc4buf;
-    }
-#endif
 
     if (!sbuf || flag)
     {
@@ -329,10 +309,6 @@ int send_queued(aClient *to)
                 return dead_link(to, "Zip output error for %s", IRCERR_ZIP);
             }
 
-#ifdef HAVE_ENCRYPTION_ON
-            if(IsRC4OUT(to))
-                rc4_process_stream(to->serv->rc4_out, msg, len);
-#endif
             /* silently stick this on the sendq... */
             if (!sbuf_put(&to->sendQ, msg, len))
                 return dead_link(to, "Buffer allocation error for %s",
@@ -381,10 +357,6 @@ int send_queued(aClient *to)
                 return dead_link(to, "Zip output error for %s", IRCERR_ZIP);
             }
             
-#ifdef HAVE_ENCRYPTION_ON
-            if(IsRC4OUT(to))
-                rc4_process_stream(to->serv->rc4_out, msg, len);
-#endif
             /* silently stick this on the sendq... */
             if (!sbuf_put(&to->sendQ, msg, len))
                 return dead_link(to, "Buffer allocation error for %s",
@@ -2161,10 +2133,6 @@ memcount_send(MCsend *mc)
     mc->s_bufs.m += sizeof(remotebuf);
     mc->s_bufs.c++;
     mc->s_bufs.m += sizeof(selfbuf);
-#ifdef HAVE_ENCRYPTION_ON
-    mc->s_bufs.c++;
-    mc->s_bufs.m += sizeof(rc4buf);
-#endif
 
     return 0;
 }
