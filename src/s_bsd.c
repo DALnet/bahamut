@@ -426,14 +426,25 @@ void update_listener(aListener *lptr, aPort *aport)
         } server;
         unsigned int len = sizeof(server);
         int family = AF_INET;
+        char parsed_ip[sizeof(lptr->allow_ip)];
         int bits;
 
         if (getsockname(lptr->fd, &server.sa, &len) == 0)
             family = server.sa.sa_family;
-        strncpyzt(lptr->allow_string, aport->allow, sizeof(lptr->allow_string));
-        bits = inet_parse_cidr(family, lptr->allow_string, &lptr->allow_ip,
-                               sizeof(lptr->allow_ip));
-        lptr->allow_cidr_bits = (bits > 0) ? bits : -1;
+        bits = inet_parse_cidr(family, aport->allow, parsed_ip,
+                               sizeof(parsed_ip));
+        if (bits > 0)
+        {
+            strncpyzt(lptr->allow_string, aport->allow, sizeof(lptr->allow_string));
+            memcpy(&lptr->allow_ip, parsed_ip, sizeof(lptr->allow_ip));
+            lptr->allow_cidr_bits = bits;
+        }
+        else
+        {
+            sendto_realops("Invalid ipmask '%s' for port %d on rehash; "
+                           "keeping existing restriction",
+                           aport->allow, lptr->port);
+        }
     }
     else
     {
