@@ -400,7 +400,8 @@ m_server_estab(aClient *cptr)
     }
     memset(cptr->passwd, '\0', sizeof(cptr->passwd));
 
-    if ((acptr = find_client(host, NULL)))
+    if (!is_checkconn_link(cptr) &&
+        (acptr = find_client(host, NULL)))
     {
         /* Don't complain about juped servers */
         if(!IsULine(acptr) || find_aUserver(acptr->name))
@@ -518,17 +519,22 @@ m_server_estab(aClient *cptr)
     cptr->serv->up = me.name;
     cptr->serv->aconn = aconn;
 
-    if (!is_checkconn_link(cptr))
-        throttle_remove(cipntoa(cptr));
+    throttle_remove(cipntoa(cptr));
 
 #ifdef HAVE_ENCRYPTION_ON
     if(!CanDoDKEY(cptr) || !WantDKEY(cptr))
     {
         if (is_checkconn_link(cptr))
         {
-            sendto_one(cptr, "ERROR :CHECKCONN validation complete");
+            if (cptr->serv && cptr->serv->checkconn)
+                checkconn_report(cptr->serv->checkconn,
+                                 cptr->serv->checkconn->direction,
+                                 "PASS_OK",
+                                 "Connection check succeeded");
+
+            sendto_one(cptr, "ERROR :Connection check only");
             return exit_client(cptr, cptr, cptr,
-                               "CHECKCONN validation complete");
+                               "Connection check only");
         }
 
         return do_server_estab(cptr);
@@ -541,9 +547,15 @@ m_server_estab(aClient *cptr)
 #else
     if (is_checkconn_link(cptr))
     {
-        sendto_one(cptr, "ERROR :CHECKCONN validation complete");
+        if (cptr->serv && cptr->serv->checkconn)
+            checkconn_report(cptr->serv->checkconn,
+                             cptr->serv->checkconn->direction,
+                             "PASS_OK",
+                             "Connection check succeeded");
+
+        sendto_one(cptr, "ERROR :Connection check only");
         return exit_client(cptr, cptr, cptr,
-                           "CHECKCONN validation complete");
+                           "Connection check only");
     }
 
     return do_server_estab(cptr);
@@ -971,9 +983,15 @@ int m_dkey(aClient *cptr, aClient *sptr, int parc, char *parv[])
 
         if (is_checkconn_link(sptr))
         {
-            sendto_one(sptr, "ERROR :CHECKCONN validation complete");
+            if (sptr->serv && sptr->serv->checkconn)
+                checkconn_report(sptr->serv->checkconn,
+                                 sptr->serv->checkconn->direction,
+                                 "PASS_OK",
+                                 "Connection check succeeded");
+
+            sendto_one(sptr, "ERROR :Connection check only");
             return exit_client(sptr, sptr, sptr,
-                               "CHECKCONN validation complete");
+                               "Connection check only");
         }
 
         return do_server_estab(sptr);

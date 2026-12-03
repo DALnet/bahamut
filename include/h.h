@@ -198,6 +198,8 @@ extern void 	  close_connection(aClient *);
 extern void 	  close_listeners(void);
 extern void       open_listeners(void);
 extern int            connect_server(aConnect *, aClient *, struct hostent *, CheckConn *);
+extern aClient *checkconn_requester(CheckConn *);
+extern void checkconn_report(CheckConn *, char *, char *, char *);
 extern void 	  get_my_name(aClient *, char *, int);
 extern int  	  get_sockerr(aClient *);
 extern int  	  inetport(aClient *, char *, int, u_long);

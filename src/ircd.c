@@ -473,6 +473,12 @@ static time_t check_pings(time_t currenttime)
                                        get_client_name(cptr, HIDEME));
                 }
                 
+                if (cptr->serv && cptr->serv->checkconn)
+                    checkconn_report(cptr->serv->checkconn,
+                                     cptr->serv->checkconn->direction,
+                                     "TIMEOUT",
+                                     "Connection check timed out");
+
                 exit_client(cptr, cptr, &me, "Ping timeout");
                 continue;
             } /* don't send pings during a burst, as we send them already. */

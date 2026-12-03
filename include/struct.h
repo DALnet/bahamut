@@ -902,7 +902,11 @@ struct SCheckConn
     char        byuser[USERLEN + 1];
     char        byhost[HOSTLEN + 1];
     char        origin[HOSTLEN + 1];
+    char        servera[HOSTLEN + 1];
+    char        serverb[HOSTLEN + 1];
+    char        direction[9];
     int         server_sent;
+    int         result_reported;
 };
 
 struct Server
@@ -934,6 +938,8 @@ struct Client
     time_t      lasttime;   /* ...should be only LOCAL clients? --msa */
     time_t      firsttime;  /* time client was created */
     time_t      since;      /* last time we parsed something */
+    time_t      checkconn_times[3];
+    unsigned int checkconn_next;
     ts_val      tsinfo;     /* TS on the nick, SVINFO on servers */
     long        flags;      /* client flags */
     long        umode;      /* We can illeviate overflow this way
