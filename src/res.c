@@ -400,6 +400,19 @@ time_t timeout_query_list(time_t now)
 		    sendto_ops("Host %s unknown",
 			       rptr->name);
 		    break;
+
+                case ASYNC_CHECKCONN:
+                    if (rptr->cinfo.value.checkconn)
+                    {
+                        sendto_ops("CHECKCONN host %s unknown",
+                                   rptr->name);
+                        checkconn_report(rptr->cinfo.value.checkconn,
+                                         rptr->cinfo.value.checkconn->direction, "NO_ROUTE",
+                                         "Host lookup timed out");
+                        MyFree(rptr->cinfo.value.checkconn);
+                        rptr->cinfo.value.checkconn = NULL;
+                    }
+                    break;
 		}
 		rem_request(rptr);
 		continue;

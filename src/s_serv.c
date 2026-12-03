@@ -605,6 +605,53 @@ m_error(aClient *cptr, aClient *sptr, int parc, char *parv[])
 
     para = (parc > 1 && *parv[1] != '\0') ? parv[1] : "<>";
 
+    if (cptr->serv && cptr->serv->checkconn &&
+        cptr->serv->checkconn->server_sent)
+    {
+        if (!strcmp(para, "Connection check only"))
+        {
+            checkconn_report(cptr->serv->checkconn,
+                         cptr->serv->checkconn->direction, "PASS_OK",
+                             "Connection check succeeded");
+            return exit_client(cptr, cptr, &me, "Connection check only");
+        }
+
+        if (!strcmp(para, "Wrong link password"))
+        {
+            checkconn_report(cptr->serv->checkconn,
+                         cptr->serv->checkconn->direction, "PASS_FAIL",
+                             "Link password rejected");
+            return exit_client(cptr, cptr, &me, "Wrong link password");
+        }
+
+        if (!strcmp(para, "I'm a leaf not a hub"))
+        {
+            checkconn_report(cptr->serv->checkconn,
+                         cptr->serv->checkconn->direction,
+                             "FLAG_MISMATCH",
+                             "Target topology rejects the link");
+            return exit_client(cptr, cptr, &me, "I'm a leaf not a hub");
+        }
+
+        if (!strcmp(para, "No Username Match"))
+        {
+            checkconn_report(cptr->serv->checkconn,
+                         cptr->serv->checkconn->direction,
+                             "FLAG_MISMATCH",
+                             "Connect block username does not match");
+            return exit_client(cptr, cptr, &me, "No Username Match");
+        }
+
+        if (!strcmp(para, "Lost Connect block"))
+        {
+            checkconn_report(cptr->serv->checkconn,
+                         cptr->serv->checkconn->direction,
+                             "FLAG_MISMATCH",
+                             "Target lost its Connect block");
+            return exit_client(cptr, cptr, &me, "Lost Connect block");
+        }
+    }
+
     Debug((DEBUG_ERROR, "Received ERROR message from %s: %s",
            sptr->name, para));
     /*
@@ -893,6 +940,415 @@ int send_lusers(aClient *cptr, aClient *sptr, int parc, char *parv[])
     return 0;
 }
 
+aClient *
+checkconn_requester(CheckConn *check)
+{
+    aClient *acptr;
+
+    if (!check || BadPtr(check->bynick))
+        return NULL;
+
+    if (!(acptr = find_client(check->bynick, NULL)))
+        return NULL;
+
+    if (!IsPerson(acptr) || !acptr->user)
+        return NULL;
+
+    if (mycmp(acptr->user->username, check->byuser))
+        return NULL;
+
+    if (mycmp(acptr->user->host, check->byhost))
+        return NULL;
+
+    if (BadPtr(acptr->user->server) ||
+        mycmp(acptr->user->server, check->origin))
+        return NULL;
+
+    return acptr;
+}
+
+static void
+checkconn_end(CheckConn *check)
+{
+    aClient *acptr;
+
+    if (!check)
+        return;
+
+    if (!(acptr = checkconn_requester(check)))
+        return;
+
+    if (BadPtr(check->servera) || BadPtr(check->serverb))
+        return;
+
+    sendto_one(acptr, rpl_str(RPL_ENDOFCHECKCONN),
+               me.name, acptr->name,
+               check->servera, check->serverb);
+}
+
+static void
+checkconn_reverse_skip(CheckConn *check, char *reason)
+{
+    aClient *acptr;
+
+    if (!check)
+        return;
+
+    if (!(acptr = checkconn_requester(check)))
+        return;
+
+    sendto_one(acptr, rpl_str(RPL_CHECKCONN_SKIP),
+               me.name, acptr->name,
+               check->servera, check->serverb,
+               "INBOUND", reason);
+
+    checkconn_end(check);
+}
+
+static void
+checkconn_advance(CheckConn *check)
+{
+    aClient *acptr;
+    aClient *target;
+    aClient *route;
+    char reason[HOSTLEN + 96];
+
+    if (!check)
+        return;
+
+    if (!mycmp(check->direction, "INBOUND"))
+    {
+        checkconn_end(check);
+        return;
+    }
+
+    if (mycmp(check->direction, "OUTBOUND"))
+        return;
+
+    if (!(acptr = checkconn_requester(check)))
+        return;
+
+    if (!(target = find_server(check->servera, NULL)))
+    {
+        ircsnprintf(reason, sizeof(reason),
+                    "reverse check not performed \342\200\224 %s not currently linked",
+                    check->servera);
+        checkconn_reverse_skip(check, reason);
+        return;
+    }
+
+    /*
+     * CHECKCONN capability is negotiated per physical server link.
+     * Verify the first hop here; every CHECKCONN-capable relay will
+     * perform the same check before forwarding the internal request.
+     */
+    if (!MyConnect(target))
+    {
+        route = target->from;
+
+        if (!route || !IsServer(route) || !CanCheckConn(route))
+        {
+            ircsnprintf(reason, sizeof(reason),
+                        "reverse check not performed - next hop to %s does not advertise CHECKCONN",
+                        check->servera);
+            checkconn_reverse_skip(check, reason);
+            return;
+        }
+    }
+    else if (target != &me && !CanCheckConn(target))
+    {
+        ircsnprintf(reason, sizeof(reason),
+                    "reverse check not performed - %s does not advertise CHECKCONN",
+                    check->servera);
+        checkconn_reverse_skip(check, reason);
+        return;
+    }
+
+    sendto_one(target, ":%s CHECKCONN %s %s %s :INBOUND",
+               me.name,
+               check->serverb,
+               check->servera,
+               acptr->name);
+}
+
+void
+checkconn_report(CheckConn *check, char *direction, char *result, char *text)
+{
+    aClient *acptr;
+
+    if (!check || check->result_reported)
+        return;
+
+    if (!(acptr = checkconn_requester(check)))
+        return;
+
+    if (BadPtr(check->servera) || BadPtr(check->serverb))
+        return;
+
+    if (!BadPtr(check->direction))
+        direction = check->direction;
+
+    sendto_one(acptr, rpl_str(RPL_CHECKCONN_RESULT),
+               me.name, acptr->name,
+               check->servera, check->serverb,
+               direction, result, text);
+
+    check->result_reported = 1;
+    checkconn_advance(check);
+}
+
+/***********************************************************************
+ * m_checkconn() - Added by Jazzzzz 2 Dec 2026
+ ***********************************************************************/
+/*
+ * m_checkconn
+ *     parv[0] = sender prefix
+ *     parv[1] = target server
+ *     parv[2] = server that should perform the check, if supplied
+ */
+int
+m_checkconn(aClient *cptr, aClient *sptr, int parc, char *parv[])
+{
+    aClient *requester;
+    aConnect *aconn;
+    CheckConn *check;
+    char *target;
+    int inbound = 0;
+
+    /*
+     * Internal reverse request:
+     *
+     *   :server-B CHECKCONN server-B server-A opernick :INBOUND
+     *
+     * server-A performs its own outbound dry-run back to server-B,
+     * but reports it as the INBOUND half of the original transaction.
+     */
+    if (IsServer(sptr) && parc > 4 &&
+        !BadPtr(parv[4]) && !strcmp(parv[4], "INBOUND"))
+    {
+        aClient *route;
+        aClient *reverse_target;
+        char reason[HOSTLEN + 96];
+
+        inbound = 1;
+
+        if (BadPtr(parv[1]) || mycmp(parv[1], sptr->name))
+            return 0;
+
+        if (!(requester = find_client(parv[3], NULL)) ||
+            !IsPerson(requester) || !requester->user ||
+            !IsPrivileged(requester))
+            return 0;
+
+        reverse_target = find_server(parv[2], NULL);
+
+        if (!reverse_target)
+        {
+            ircsnprintf(reason, sizeof(reason),
+                        "reverse check not performed - %s not currently linked",
+                        parv[2]);
+
+            sendto_one(requester, rpl_str(RPL_CHECKCONN_SKIP),
+                       me.name, requester->name,
+                       parv[2], parv[1],
+                       "INBOUND", reason);
+
+            sendto_one(requester, rpl_str(RPL_ENDOFCHECKCONN),
+                       me.name, requester->name,
+                       parv[2], parv[1]);
+            return 0;
+        }
+
+        if (reverse_target != &me &&
+            !MyConnect(reverse_target))
+        {
+            route = reverse_target->from;
+
+            if (!route || !IsServer(route) || !CanCheckConn(route))
+            {
+                ircsnprintf(reason, sizeof(reason),
+                            "reverse check not performed - next hop to %s does not advertise CHECKCONN",
+                            parv[2]);
+
+                sendto_one(requester, rpl_str(RPL_CHECKCONN_SKIP),
+                           me.name, requester->name,
+                           parv[2], parv[1],
+                           "INBOUND", reason);
+
+                sendto_one(requester, rpl_str(RPL_ENDOFCHECKCONN),
+                           me.name, requester->name,
+                           parv[2], parv[1]);
+                return 0;
+            }
+        }
+        else if (reverse_target != &me &&
+                 !CanCheckConn(reverse_target))
+        {
+            ircsnprintf(reason, sizeof(reason),
+                        "reverse check not performed - %s does not advertise CHECKCONN",
+                        parv[2]);
+
+            sendto_one(requester, rpl_str(RPL_CHECKCONN_SKIP),
+                       me.name, requester->name,
+                       parv[2], parv[1],
+                       "INBOUND", reason);
+
+            sendto_one(requester, rpl_str(RPL_ENDOFCHECKCONN),
+                       me.name, requester->name,
+                       parv[2], parv[1]);
+            return 0;
+        }
+
+        if (hunt_server(cptr, sptr,
+                        ":%s CHECKCONN %s %s %s :%s",
+                        2, parc, parv) != HUNTED_ISME)
+            return 0;
+
+        target = parv[1];
+    }
+    else
+    {
+        if (!IsPrivileged(sptr) ||
+            (MyClient(sptr) && !OPCanGRoute(sptr)))
+        {
+            sendto_one(sptr, err_str(ERR_NOPRIVILEGES),
+                       me.name, parv[0]);
+            return 0;
+        }
+
+        if (parc < 2 || BadPtr(parv[1]))
+        {
+            sendto_one(sptr, err_str(ERR_NEEDMOREPARAMS),
+                       me.name, parv[0], "CHECKCONN");
+            return 0;
+        }
+
+        /*
+         * Limit user-initiated CHECKCONN requests to no more than
+         * three in any rolling 30-second period. Only the oper's
+         * local server accounts for the request; forwarded and
+         * internal reverse requests must not consume the quota again.
+         */
+        if (MyClient(sptr))
+        {
+            time_t oldest;
+            time_t elapsed;
+            time_t wait;
+
+            oldest = sptr->checkconn_times[sptr->checkconn_next];
+
+            if (oldest)
+            {
+                elapsed = NOW - oldest;
+
+                if (elapsed < 0)
+                {
+                    memset(sptr->checkconn_times, 0,
+                           sizeof(sptr->checkconn_times));
+                    sptr->checkconn_next = 0;
+                }
+                else if (elapsed < 30)
+                {
+                    wait = 30 - elapsed;
+
+                    if (wait < 1)
+                        wait = 1;
+
+                    sendto_one(sptr, err_str(ERR_TARGETTOFAST),
+                               me.name, sptr->name,
+                               "CHECKCONN", wait);
+                    return 0;
+                }
+            }
+
+            sptr->checkconn_times[sptr->checkconn_next] = NOW;
+            sptr->checkconn_next =
+                (sptr->checkconn_next + 1) % 3;
+        }
+
+        if (parc > 2 && !BadPtr(parv[2]))
+        {
+            if (hunt_server(cptr, sptr,
+                            ":%s CHECKCONN %s :%s",
+                            2, parc, parv) != HUNTED_ISME)
+                return 0;
+        }
+
+        if (!IsPerson(sptr) || !sptr->user)
+        {
+            sendto_one(sptr, err_str(ERR_NOPRIVILEGES),
+                       me.name, parv[0]);
+            return 0;
+        }
+
+        requester = sptr;
+        target = parv[1];
+
+        sendto_gnotice("from %s: CHECKCONN %s requested by %s",
+                       me.name, target, sptr->name);
+        sendto_serv_butone(NULL,
+                           ":%s GNOTICE :CHECKCONN %s requested by %s",
+                           me.name, target, sptr->name);
+
+#if defined(USE_SYSLOG) && defined(SYSLOG_CONNECT)
+        syslog(LOG_DEBUG, "CHECKCONN From %s : %s %s",
+               parv[0], parv[1],
+               (parc > 2 && !BadPtr(parv[2])) ? parv[2] : "");
+#endif
+    }
+
+    check = (CheckConn *) MyMalloc(sizeof(CheckConn));
+    memset(check, 0, sizeof(CheckConn));
+
+    strncpyzt(check->bynick, requester->name,
+              sizeof(check->bynick));
+    strncpyzt(check->byuser, requester->user->username,
+              sizeof(check->byuser));
+    strncpyzt(check->byhost, requester->user->host,
+              sizeof(check->byhost));
+    strncpyzt(check->origin, requester->user->server,
+              sizeof(check->origin));
+
+    if (inbound)
+    {
+        strncpyzt(check->servera, parv[2],
+                  sizeof(check->servera));
+        strncpyzt(check->serverb, parv[1],
+                  sizeof(check->serverb));
+        strncpyzt(check->direction, "INBOUND",
+                  sizeof(check->direction));
+    }
+    else
+    {
+        strncpyzt(check->servera, target,
+                  sizeof(check->servera));
+        strncpyzt(check->serverb, me.name,
+                  sizeof(check->serverb));
+        strncpyzt(check->direction, "OUTBOUND",
+                  sizeof(check->direction));
+    }
+
+    if (!(aconn = find_aConnect(target)))
+    {
+        checkconn_report(check, check->direction,
+                         "FLAG_MISMATCH",
+                         "No matching Connect block");
+        MyFree(check);
+        return 0;
+    }
+
+    check->aconn = aconn;
+
+    if (!inbound)
+        sendto_one(requester,
+                   ":%s NOTICE %s :CHECKCONN: Checking connection from %s to %s.",
+                   me.name, requester->name, me.name, aconn->name);
+
+    connect_server(aconn, requester, NULL, check);
+
+    return 0;
+}
+
 /***********************************************************************
  * m_connect() - Added by Jto 11 Feb 1989
  ***********************************************************************/
@@ -990,7 +1446,7 @@ m_connect(aClient *cptr, aClient *sptr, int parc, char *parv[])
 #endif
 
     aconn->port = port;
-    switch (retval = connect_server(aconn, sptr, NULL))
+    switch (retval = connect_server(aconn, sptr, NULL, NULL))
     {
         case 0:
             if (aconn->flags & CONN_TLS) 
@@ -2508,6 +2964,29 @@ m_capab(aClient *cptr, aClient *sptr, int parc, char *parv[])
             SetDKEY(cptr);
         else if (strcmp(parv[i], "TLS") == 0)
             SetTLS(cptr);
+        else if (strcmp(parv[i], "CHECKCONN") == 0)
+            SetCheckConn(cptr);
+        else if (strcmp(parv[i], "CHECKCONNPROBE") == 0)
+        {
+            if (CanCheckConn(cptr) && !IsCheckConnProbe(cptr))
+            {
+                SetCheckConnProbe(cptr);
+                sendto_one(cptr, "CAPAB CHECKCONN CHECKCONNACK");
+            }
+        }
+        else if (strcmp(parv[i], "CHECKCONNACK") == 0)
+        {
+            if (CanCheckConn(cptr) && cptr->serv &&
+                cptr->serv->checkconn &&
+                !cptr->serv->checkconn->server_sent &&
+                cptr->serv->aconn)
+            {
+                cptr->serv->checkconn->server_sent = 1;
+                sendto_one(cptr, "SERVER %s 1 :%s",
+                           my_name_for_link(me.name, cptr->serv->aconn),
+                           me.info);
+            }
+        }
         else if (strcmp(parv[i], "ZIP") == 0)
             SetZipCapable(cptr);
 #ifdef NOQUIT

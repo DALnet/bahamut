@@ -834,16 +834,21 @@ int check_server_init(aClient * cptr)
         cptr->flags |= FLAGS_ULINE;
     make_server(cptr);
     cptr->serv->aconn = aconn;
-    aconn->acpt = cptr;
-    set_effective_class(cptr);
 
-    if (aconn->ipnum_family == 0)
+    if (!IsCheckConnProbe(cptr))
     {
-	aconn->ipnum_family = cptr->ip_family;
-	memcpy((char *) &aconn->ipnum, (char *) &cptr->ip,
-	       sizeof(aconn->ipnum));
+        aconn->acpt = cptr;
+
+        if (aconn->ipnum_family == 0)
+        {
+            aconn->ipnum_family = cptr->ip_family;
+            memcpy((char *) &aconn->ipnum,
+                   (char *) &cptr->ip,
+                   sizeof(aconn->ipnum));
+        }
     }
 
+    set_effective_class(cptr);
     get_sockhost(cptr, aconn->host);
     
     Debug((DEBUG_DNS, "sv_cl: access ok: %s[%s]", cptr->name, cptr->sockhost));
@@ -877,6 +882,11 @@ int completed_connection(aClient * cptr)
             default:
                 sendto_realops("Connection to %s failed, could not validate SSL certificate", cptr->name);
                 sendto_realops_lev(DEBUG_LEV, "SSL verification result: %ld [%s]", verify_result, cptr->name);
+                if (cptr->serv && cptr->serv->checkconn)
+                    checkconn_report(cptr->serv->checkconn,
+                         cptr->serv->checkconn->direction,
+                                     "CONNECT_ERROR",
+                                     "SSL certificate validation failed");
                 return -1;
         }
     }
@@ -890,6 +900,11 @@ int completed_connection(aClient * cptr)
     if (!(aconn = find_aConnect(cptr->name)))
     {
         sendto_realops("Lost Config for %s", get_client_name(cptr, HIDEME));
+        if (cptr->serv && cptr->serv->checkconn)
+            checkconn_report(cptr->serv->checkconn,
+                         cptr->serv->checkconn->direction,
+                             "FLAG_MISMATCH",
+                             "Connect block disappeared during check");
         return -1;
     }
     if (!BadPtr(aconn->cpasswd))
@@ -899,28 +914,31 @@ int completed_connection(aClient * cptr)
 #ifdef HAVE_ENCRYPTION_ON
     if(!(aconn->flags & CONN_DKEY) && !(aconn->flags & CONN_TLS))
     {
-        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT ZIP"
+        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN ZIP"
                          " NICKIP NICKIPSTR TSMODE");
     } else if (aconn->flags & CONN_TLS)
     {
-        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT TLS"
+        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN TLS"
                          " ZIP NICKIP NICKIPSTR TSMODE");
     }
     else
     {
-        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT DKEY"
+        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN DKEY"
                          " ZIP NICKIP NICKIPSTR TSMODE");
         SetWantDKEY(cptr);
     }
 #else
-    sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT ZIP NICKIP NICKIPSTR TSMODE");
+    sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN ZIP NICKIP NICKIPSTR TSMODE");
 #endif
 
     if(aconn->flags & CONN_ZIP)
         cptr->capabilities |= CAPAB_DOZIP;
 
-    sendto_one(cptr, "SERVER %s 1 :%s", my_name_for_link(me.name, aconn), 
-                                        me.info);
+    if (cptr->serv && cptr->serv->checkconn)
+        sendto_one(cptr, "CAPAB CHECKCONNPROBE");
+    else
+        sendto_one(cptr, "SERVER %s 1 :%s",
+                   my_name_for_link(me.name, aconn), me.info);
 #ifdef DO_IDENTD
     /* Is this the right place to do this?  dunno... -Taner */
     if (!IsDead(cptr))
@@ -1666,6 +1684,12 @@ void read_error_exit(aClient *cptr, int length, int err)
     else
         ircsprintf(errmsg, "Client closed connection");
     
+
+    if (cptr->serv && cptr->serv->checkconn)
+        checkconn_report(cptr->serv->checkconn,
+                         cptr->serv->checkconn->direction,
+                         "CONNECT_ERROR", errmsg);
+
     exit_client(cptr, cptr, &me, errmsg);
 }
 
@@ -1845,12 +1869,27 @@ int readwrite_client(aClient *cptr, int isread, int iswrite)
 }
 
 /* connect_server */
-int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
+int connect_server(aConnect *aconn, aClient * by, struct hostent *hp, CheckConn *check)
 {
     struct sockaddr *svp;
     aClient *cptr, *c2ptr;
+    aConnect probe_aconn;
+    aConnect *socket_aconn = aconn;
     char *s;
     int errtmp, len;
+
+    if (check)
+    {
+        probe_aconn = *aconn;
+        socket_aconn = &probe_aconn;
+
+        if (hp && socket_aconn->ipnum_family == 0)
+        {
+            socket_aconn->ipnum_family = hp->h_addrtype;
+            memcpy((char *) &socket_aconn->ipnum,
+                   hp->h_addr_list[0], hp->h_length);
+        }
+    }
 
     if (aconn->ipnum_family == AF_INET)
     {
@@ -1867,7 +1906,7 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
 	Debug((DEBUG_NOTICE, "Connect to %s[%s]", aconn->name, aconn->host));
     }
 
-    if ((c2ptr = find_server(aconn->name, NULL)))
+    if (!check && (c2ptr = find_server(aconn->name, NULL)))
     {
         sendto_ops("Server %s already present from %s",
                     aconn->name, get_client_name(c2ptr, HIDEME));
@@ -1882,20 +1921,28 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
      * If we dont know the IP# for this host and itis a hostname and not
      * a ip# string, then try and find the appropriate host record.
      */
-    if (aconn->ipnum_family == 0)
+    if (socket_aconn->ipnum_family == 0)
     {
         Link lin;
 
-        lin.flags = ASYNC_CONNECT;
-        lin.value.aconn = aconn;
+        if (check)
+        {
+            lin.flags = ASYNC_CHECKCONN;
+            lin.value.checkconn = check;
+        }
+        else
+        {
+            lin.flags = ASYNC_CONNECT;
+            lin.value.aconn = aconn;
+        }
         nextdnscheck = 1;
         s = (char *) strchr(aconn->host, '@');
         s++;            /* should NEVER be NULL */
 
-	if (inet_pton(AF_INET, s, &aconn->ipnum.ip4) == 1)
-	    aconn->ipnum_family = AF_INET;
-	else if (inet_pton(AF_INET6, s, &aconn->ipnum.ip6) == 1)
-	    aconn->ipnum_family = AF_INET6;
+	if (inet_pton(AF_INET, s, &socket_aconn->ipnum.ip4) == 1)
+	    socket_aconn->ipnum_family = AF_INET;
+	else if (inet_pton(AF_INET6, s, &socket_aconn->ipnum.ip6) == 1)
+	    socket_aconn->ipnum_family = AF_INET6;
 	else
         {
 	    union
@@ -1921,8 +1968,9 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
             if (!hp)
                 return 0;
 
-	    aconn->ipnum_family = hp->h_addrtype;
-            memcpy((char *) &aconn->ipnum, hp->h_addr_list[0], hp->h_length);
+	    socket_aconn->ipnum_family = hp->h_addrtype;
+            memcpy((char *) &socket_aconn->ipnum,
+                   hp->h_addr_list[0], hp->h_length);
         }
     }
     cptr = make_client(NULL, &me);
@@ -1930,7 +1978,7 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
     /* Copy these in so we have something for error detection. */
     strncpyzt(cptr->name, aconn->name, sizeof(cptr->name));
     strncpyzt(cptr->sockhost, aconn->host, HOSTLEN + 1);
-    svp = connect_inet(aconn, cptr, &len);
+    svp = connect_inet(socket_aconn, cptr, &len);
 
     if (!svp)
     {
@@ -1938,6 +1986,12 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
             close(cptr->fd);
         cptr->fd = -2;
         free_client(cptr);
+        if (check)
+        {
+            checkconn_report(check, check->direction, "CONNECT_ERROR",
+                             "Could not create probe socket");
+            MyFree(check);
+        }
         return -1;
     }
     
@@ -1957,6 +2011,16 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
         errno = errtmp;
         if (errno == EINTR)
             errno = ETIMEDOUT;
+        if (check)
+        {
+            if (errno == ETIMEDOUT)
+                checkconn_report(check, check->direction, "TIMEOUT",
+                                 "Connection attempt timed out");
+            else
+                checkconn_report(check, check->direction, "CONNECT_ERROR",
+                                 "Connection attempt failed");
+            MyFree(check);
+        }
         return -1;
     }
     
@@ -1971,6 +2035,12 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
             close(cptr->fd);
             cptr->fd = -2;
             free_client(cptr);
+            if (check)
+            {
+                checkconn_report(check, check->direction, "CONNECT_ERROR",
+                                 "Could not create TLS session");
+                MyFree(check);
+            }
             return -1;
         }
 
@@ -1989,15 +2059,39 @@ int connect_server(aConnect *aconn, aClient * by, struct hostent *hp)
             close(cptr->fd);
             cptr->fd = -2;
             free_client(cptr);
+            if (check)
+            {
+                checkconn_report(check, check->direction, "CONNECT_ERROR",
+                                 "TLS connection failed");
+                MyFree(check);
+            }
             return -1;
         }
     }
 
     make_server(cptr);
     cptr->serv->aconn = aconn;
+
+    if (check)
+    {
+        cptr->serv->checkconn = check;
+        check = NULL;
+    }
     
     /* The socket has been connected or connect is in progress. */
-    if (by && IsPerson(by))
+    if (cptr->serv->checkconn)
+    {
+        strncpyzt(cptr->serv->bynick,
+                  cptr->serv->checkconn->bynick,
+                  sizeof(cptr->serv->bynick));
+        strncpyzt(cptr->serv->byuser,
+                  cptr->serv->checkconn->byuser,
+                  sizeof(cptr->serv->byuser));
+        strncpyzt(cptr->serv->byhost,
+                  cptr->serv->checkconn->byhost,
+                  sizeof(cptr->serv->byhost));
+    }
+    else if (by && IsPerson(by))
     {
         strcpy(cptr->serv->bynick, by->name);
         strcpy(cptr->serv->byuser, by->user->username);
@@ -2276,12 +2370,39 @@ void do_dns_async()
 		    aconn->ipnum_family = hp->h_addrtype;
                     memcpy((char *) &aconn->ipnum, hp->h_addr_list[0], hp->h_length);
 
-                    connect_server(aconn, NULL, hp);
+                    connect_server(aconn, NULL, hp, NULL);
                 }
                 else
                     sendto_ops("Connect to %s failed: host lookup",
                                 (aconn) ? aconn->host : "unknown");
                 break;
+
+            case ASYNC_CHECKCONN:
+            {
+                CheckConn *check = ln.value.checkconn;
+
+                if (hp && check && check->aconn)
+                {
+                    aconn = check->aconn;
+                    connect_server(aconn, NULL, hp, check);
+                }
+                else
+                {
+                    sendto_ops("CHECKCONN to %s failed: host lookup",
+                               (check && check->aconn) ?
+                               check->aconn->host : "unknown");
+
+                    if (check)
+                    {
+                        checkconn_report(check, check->direction, "NO_ROUTE",
+                                         "Host lookup failed");
+                        MyFree(check);
+                    }
+                }
+                break;
+            }
+
+
             case ASYNC_CONF:
                 aconn = ln.value.aconn;
                 if (hp && aconn)

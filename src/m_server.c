@@ -356,6 +356,18 @@ do_server_estab(aClient *cptr)
 }
 
 static int
+is_checkconn_link(aClient *cptr)
+{
+    if (IsCheckConnProbe(cptr))
+        return 1;
+
+    if (cptr->serv && cptr->serv->checkconn)
+        return 1;
+
+    return 0;
+}
+
+static int
 m_server_estab(aClient *cptr)
 {
     aConnect *aconn;
@@ -388,7 +400,8 @@ m_server_estab(aClient *cptr)
     }
     memset(cptr->passwd, '\0', sizeof(cptr->passwd));
 
-    if ((acptr = find_client(host, NULL)))
+    if (!is_checkconn_link(cptr) &&
+        (acptr = find_client(host, NULL)))
     {
         /* Don't complain about juped servers */
         if(!IsULine(acptr) || find_aUserver(acptr->name))
@@ -431,19 +444,19 @@ m_server_estab(aClient *cptr)
 #ifdef HAVE_ENCRYPTION_ON
         if(WantDKEY(cptr))
         {
-            sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT DKEY "
+            sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN DKEY "
                        "ZIP NICKIP NICKIPSTR TSMODE");
         } else if (WantTLS(cptr))
         {
-            sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT TLS "
+            sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN TLS "
                        "ZIP NICKIP NICKIPSTR TSMODE");
         }
         else 
         {
-            sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT ZIP NICKIP NICKIPSTR TSMODE");
+            sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN ZIP NICKIP NICKIPSTR TSMODE");
         }
 #else
-        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT ZIP NICKIP NICKIPSTR TSMODE");
+        sendto_one(cptr, "CAPAB SSJOIN NOQUIT BURST UNCONNECT CHECKCONN ZIP NICKIP NICKIPSTR TSMODE");
 #endif
 
 
@@ -510,13 +523,41 @@ m_server_estab(aClient *cptr)
 
 #ifdef HAVE_ENCRYPTION_ON
     if(!CanDoDKEY(cptr) || !WantDKEY(cptr))
+    {
+        if (is_checkconn_link(cptr))
+        {
+            if (cptr->serv && cptr->serv->checkconn)
+                checkconn_report(cptr->serv->checkconn,
+                                 cptr->serv->checkconn->direction,
+                                 "PASS_OK",
+                                 "Connection check succeeded");
+
+            sendto_one(cptr, "ERROR :Connection check only");
+            return exit_client(cptr, cptr, cptr,
+                               "Connection check only");
+        }
+
         return do_server_estab(cptr);
+    }
     else
     {
         SetNegoServer(cptr); /* VERY IMPORTANT THAT THIS IS HERE */
         sendto_one(cptr, "DKEY START");
     }
 #else
+    if (is_checkconn_link(cptr))
+    {
+        if (cptr->serv && cptr->serv->checkconn)
+            checkconn_report(cptr->serv->checkconn,
+                             cptr->serv->checkconn->direction,
+                             "PASS_OK",
+                             "Connection check succeeded");
+
+        sendto_one(cptr, "ERROR :Connection check only");
+        return exit_client(cptr, cptr, cptr,
+                           "Connection check only");
+    }
+
     return do_server_estab(cptr);
 #endif
 
@@ -939,6 +980,20 @@ int m_dkey(aClient *cptr, aClient *sptr, int parc, char *parv[])
             return exit_client(sptr, sptr, sptr, "DKEY EXIT when not in "
                                "proper stage");
         ClearNegoServer(sptr);
+
+        if (is_checkconn_link(sptr))
+        {
+            if (sptr->serv && sptr->serv->checkconn)
+                checkconn_report(sptr->serv->checkconn,
+                                 sptr->serv->checkconn->direction,
+                                 "PASS_OK",
+                                 "Connection check succeeded");
+
+            sendto_one(sptr, "ERROR :Connection check only");
+            return exit_client(sptr, sptr, sptr,
+                               "Connection check only");
+        }
+
         return do_server_estab(sptr);
     }
 #endif
