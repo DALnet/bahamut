@@ -63,7 +63,11 @@ compatibility with the original loopback network, `tls_port` is optional,
 and `role` should be `leaf` or `hub`. The leaf-matrix test runs user,
 channel, topic, mode, message, and part propagation checks across every
 pair of leaf entries. Oper credentials are optional; include an `oper`
-object only if the network deliberately exposes a test oper.
+object only if the network deliberately exposes a disposable test oper. When
+present, external mode uses it once per leaf before running tests to disable
+connection throttling, since all harness clients normally originate from one
+operator IP. Use a random test-only password; never credentials from a real
+network.
 
 For the Vultr topology, put leaf1 through leaf4 first in `servers` or mark
 them with `"role": "leaf"`; the tests use roles rather than list position.

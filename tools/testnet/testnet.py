@@ -249,10 +249,38 @@ def down(args):
         print("testnet down")
 
 
+def disable_external_throttling(net):
+    """Disable client throttling on externally managed leaf servers.
+
+    Matrix tests intentionally reconnect one client host many times.  The
+    disposable networks may include test oper credentials in network.json;
+    when present, use them once per leaf so the propagation tests exercise
+    normal routing rather than anti-abuse connection limits.
+    """
+    if not net.get("oper"):
+        return 0
+    count = 0
+    for srv in ircclient.leaf_servers(net):
+        ctl = ircclient.connect(srv)
+        try:
+            ctl.register(nick=ircclient.unique_nick("ctl"))
+            ctl.oper(net)
+            ctl.send("SET THROTTLE ENABLE off")
+            ctl.expect(r"set throttle ENABLE to OFF")
+        finally:
+            ctl.close()
+        count += 1
+    return count
+
+
 def test(args):
     if args.external:
         if not os.path.exists(os.path.join(args.dir, "network.json")):
             raise SystemExit("no network.json in external test dir: %s" % args.dir)
+        net = ircclient.load_network(args.dir)
+        count = disable_external_throttling(net)
+        if count:
+            print("disabled client throttling on %d leaf servers" % count, flush=True)
         started = False
     else:
         started = not is_up(args.dir)
