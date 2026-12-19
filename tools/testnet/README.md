@@ -32,6 +32,48 @@ port; after throttling is disabled everywhere, the launcher issues oper
 first link burst throttles the control connection before it can disable
 throttling.
 
+## Testing an externally managed network
+
+`test` normally starts and stops local `ircd` processes. To test a network
+that is already running — for example the six-server Vultr leaf/hub test
+network — create a run directory containing `network.json` and pass
+`--external`:
+
+```sh
+tools/testnet/testnet.py test --external --dir /path/to/run \
+    --pattern 'test_leaf_matrix*'
+```
+
+The manifest format is:
+
+```json
+{
+  "managed": false,
+  "servers": [
+    {"name": "leaf1.miniirc.test", "role": "leaf",
+     "host": "192.0.2.11", "port": 6667},
+    {"name": "hub1.miniirc.test", "role": "hub",
+     "host": "192.0.2.21", "port": 6667}
+  ]
+}
+```
+
+Every entry needs a client `port`. `host` defaults to `127.0.0.1` for
+compatibility with the original loopback network, `tls_port` is optional,
+and `role` should be `leaf` or `hub`. The leaf-matrix test runs user,
+channel, topic, mode, message, and part propagation checks across every
+pair of leaf entries. Oper credentials are optional; include an `oper`
+object only if the network deliberately exposes a disposable test oper. When
+present, external mode uses it once per leaf before running tests to disable
+connection throttling, since all harness clients normally originate from one
+operator IP. Use a random test-only password; never credentials from a real
+network.
+
+For the Vultr topology, put leaf1 through leaf4 first in `servers` or mark
+them with `"role": "leaf"`; the tests use roles rather than list position.
+Because the Vultr network normally has no TLS client listener, the TLS test
+skips itself when `tls_port` is absent.
+
 ## Writing tests
 
 Add a `tests/test_*.py` file using `unittest` and the helpers in
@@ -40,12 +82,12 @@ Add a `tests/test_*.py` file using `unittest` and the helpers in
 ```python
 import unittest
 
-from ircclient import Client, load_network
+from ircclient import connect, load_network
 
 class AwayNotifyTest(unittest.TestCase):
     def test_example(self):
         net = load_network()
-        c = Client(net["servers"][1]["port"])   # leaf1
+        c = connect(net["servers"][1])   # leaf1
         c.send("CAP REQ :away-notify")
         c.expect(r" CAP \S+ ACK ")
         c.register()

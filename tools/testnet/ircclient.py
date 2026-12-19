@@ -19,10 +19,41 @@ def unique_nick(prefix="t"):
 
 
 def load_network(run_dir=None):
-    """Return the network description written by `testnet.py up`."""
+    """Return the network description written by `testnet.py up` or by an
+    externally managed test network such as the Vultr leaf/hub setup."""
     run_dir = run_dir or os.environ.get("TESTNET_DIR", DEFAULT_RUN_DIR)
     with open(os.path.join(run_dir, "network.json")) as f:
         return json.load(f)
+
+
+def leaf_servers(net):
+    """Return leaf server entries, inferring legacy local testnet roles."""
+    leaves = [s for s in net["servers"] if s.get("role") == "leaf"]
+    if leaves:
+        return leaves
+    return net["servers"][1:]
+
+
+def hub_servers(net):
+    """Return hub server entries, inferring legacy local testnet roles."""
+    hubs = [s for s in net["servers"] if s.get("role") == "hub"]
+    if hubs:
+        return hubs
+    return net["servers"][:1]
+
+
+def connect(server, tls=False, timeout=15):
+    """Connect to a network.json server entry.
+
+    Entries default to 127.0.0.1 for backwards compatibility with the
+    original loopback testnet; externally managed networks set `host`.
+    """
+    key = "tls_port" if tls else "port"
+    port = server.get(key)
+    if not port:
+        raise ValueError("%s has no %s" % (server.get("name", "server"), key))
+    return Client(port, tls=tls, host=server.get("host", "127.0.0.1"),
+                  timeout=timeout)
 
 
 class Client(object):
