@@ -32,7 +32,6 @@ port; after throttling is disabled everywhere, the launcher issues oper
 first link burst throttles the control connection before it can disable
 throttling.
 
-
 ## Testing an externally managed network
 
 `test` normally starts and stops local `ircd` processes. To test a network
@@ -79,12 +78,12 @@ Add a `tests/test_*.py` file using `unittest` and the helpers in
 ```python
 import unittest
 
-from ircclient import Client, load_network
+from ircclient import connect, load_network
 
 class AwayNotifyTest(unittest.TestCase):
     def test_example(self):
         net = load_network()
-        c = Client(net["servers"][1]["port"])   # leaf1
+        c = connect(net["servers"][1])   # leaf1
         c.send("CAP REQ :away-notify")
         c.expect(r" CAP \S+ ACK ")
         c.register()
