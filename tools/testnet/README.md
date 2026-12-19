@@ -26,7 +26,11 @@ tools/testnet/testnet.py test --ircd /path/to/other/ircd
 Configs, certificates and logs are written to `tools/testnet/run/` (ignored
 by git). The oper login is `admin` / `operpass`. Each server's oper control
 connection turns off connection throttling at startup, since every client
-comes from 127.0.0.1.
+comes from 127.0.0.1. Leaf connect blocks deliberately have no autoconnect
+port; after throttling is disabled everywhere, the launcher issues oper
+`CONNECT` commands to link the leaves. This avoids a startup race where the
+first link burst throttles the control connection before it can disable
+throttling.
 
 ## Writing tests
 
