@@ -4,6 +4,9 @@
     tools/testnet/testnet.py up       # start hub + leaves, wait until linked
     tools/testnet/testnet.py test     # up (if needed), run tests/, down
     tools/testnet/testnet.py down     # stop every server
+    tools/testnet/testnet.py test --external --dir RUNDIR
+                                      # run tests against network.json in
+                                      # RUNDIR without starting/stopping ircd
 
 Only needs python3, the openssl CLI and a built src/ircd.
 """
@@ -48,7 +51,7 @@ def server_conf(srv):
         'options { network_name testnet; servtype hub; local_kline a@b; '
         'network_kline a@b; services_name services.test; stats_name stats.test; '
         'nshelpurl "http://localhost"; spamfilterurl "http://localhost"; };',
-        "port { port %d; bind 127.0.0.1; };" % srv["port"],
+        "port { port %d; bind 127.0.0.1; flags i; };" % srv["port"],
         "port { port %d; bind 127.0.0.1; flags S; };" % srv["tls_port"],
         "port { port %d; bind 127.0.0.1; };" % srv["sport"],
         "port { port %d; bind 127.0.0.1; flags S; };" % srv["tls_sport"],
@@ -65,8 +68,8 @@ def server_conf(srv):
     if srv["uplink"]:
         lines.append(
             "connect { name hub.test; host 127.0.0.1; apasswd %s; cpasswd %s; "
-            "port %d; flags %s; class servers; };"
-            % (LINK_PASS, LINK_PASS, srv["uplink"]["port"], srv["uplink"]["flags"]))
+            "flags %s; class servers; };"
+            % (LINK_PASS, LINK_PASS, srv["uplink"]["flags"]))
     else:
         for leaf in SERVERS[1:]:
             lines.append(
@@ -156,6 +159,9 @@ def up(args):
         if port_open(srv["port"]):
             raise SystemExit("port %d is already in use" % srv["port"])
 
+    if os.path.exists(args.dir) and not os.path.exists(
+            os.path.join(args.dir, "network.json")):
+        raise SystemExit("%s exists and is not a testnet run dir" % args.dir)
     shutil.rmtree(args.dir, ignore_errors=True)
     try:
         start_servers(args, ircd)
@@ -166,14 +172,16 @@ def up(args):
 
 def start_servers(args, ircd):
     os.makedirs(args.dir)
-    net = {"servers": [{"name": s["name"], "port": s["port"],
-                        "tls_port": s["tls_port"]} for s in SERVERS],
-           "oper": OPER, "ircd": ircd}
+    net = {"servers": [{"name": s["name"], "host": "127.0.0.1",
+                        "port": s["port"], "tls_port": s["tls_port"],
+                        "role": "hub" if s["uplink"] is None else "leaf"}
+                       for s in SERVERS],
+           "oper": OPER, "ircd": ircd, "managed": True}
     with open(os.path.join(args.dir, "network.json"), "w") as f:
         json.dump(net, f, indent=2)
 
-    # the hub goes first so its throttle is off before the leaves link in
     hub_control = None
+    leaf_controls = {}
     for srv in SERVERS:
         sdir = os.path.join(args.dir, srv["name"])
         os.makedirs(sdir)
@@ -196,9 +204,15 @@ def start_servers(args, ircd):
         if hub_control is None:
             hub_control = c
         else:
-            c.close()
+            leaf_controls[srv["name"]] = c
 
-    print("servers started, waiting for links...")
+    print("servers started, linking leaves...")
+    for leaf in SERVERS[1:]:
+        c = leaf_controls[leaf["name"]]
+        c.send("CONNECT hub.test %d" % leaf["uplink"]["port"])
+        c.expect(r"Connecting to hub\.test")
+        c.close()
+
     try:
         wait_linked(hub_control, net, 180)
     finally:
@@ -236,7 +250,12 @@ def down(args):
 
 
 def test(args):
-    started = not is_up(args.dir)
+    if args.external:
+        if not os.path.exists(os.path.join(args.dir, "network.json")):
+            raise SystemExit("no network.json in external test dir: %s" % args.dir)
+        started = False
+    else:
+        started = not is_up(args.dir)
     os.environ["TESTNET_DIR"] = args.dir
     try:
         if started:
@@ -263,6 +282,8 @@ def main():
                    help="test file pattern for the test command")
     p.add_argument("--keep", action="store_true",
                    help="leave the network running after test")
+    p.add_argument("--external", action="store_true",
+                   help="use network.json in --dir without managing local ircd processes")
     args = p.parse_args()
     args.dir = os.path.abspath(args.dir)
     {"up": up, "down": down, "test": test}[args.command](args)
