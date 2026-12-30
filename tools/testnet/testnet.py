@@ -47,7 +47,7 @@ SERVERS = [
 ]
 
 
-def server_conf(srv, oper, link_pass):
+def server_conf(srv, oper, link_pass, webirc_pass):
     lines = [
         'global { name %s; info "testnet %s"; '
         'admin { "testnet"; "testnet"; "testnet"; }; };' % (srv["name"], srv["name"]),
@@ -58,8 +58,9 @@ def server_conf(srv, oper, link_pass):
         "port { port %d; bind 127.0.0.1; flags S; };" % srv["tls_port"],
         "port { port %d; bind 127.0.0.1; };" % srv["sport"],
         "port { port %d; bind 127.0.0.1; flags S; };" % srv["tls_sport"],
-        # T: exempt from connection throttling, tests reconnect quickly
-        "allow { host *@*; class users; flags T; };",
+        "allow { ipmask webirc@127.0.0.1; passwd webirc.%s; class users; flags T; };"
+        % webirc_pass,
+        "allow { host *@*; class users; };",
         "class { name users; maxusers 500; pingfreq 90; maxsendq 100000; "
         "maxclones 500:500; };",
         "class { name servers; pingfreq 60; connfreq 5; maxsendq 5000000; "
@@ -231,7 +232,7 @@ def is_up(run_dir):
             all(process_is_testnet(entry) for entry in entries))
 
 
-def control_client(port, oper, timeout=60):
+def control_client(port, oper, timeout=60, disable_throttle=True):
     """Connect as an oper and turn off connection throttling.
 
     Every client and server link comes from 127.0.0.1, so the default
@@ -249,8 +250,9 @@ def control_client(port, oper, timeout=60):
             time.sleep(0.5)
     c.register()
     c.oper({"oper": oper})
-    c.send("SET THROTTLE ENABLE off")
-    c.expect(r"throttle ENABLE to OFF")
+    if disable_throttle:
+        c.send("SET THROTTLE ENABLE off")
+        c.expect(r"throttle ENABLE to OFF")
     return c
 
 
@@ -342,11 +344,14 @@ def start_servers(args, ircd):
     old_sigterm = signal.signal(signal.SIGTERM, startup_interrupted)
     oper = {"name": "testoper", "password": secrets.token_hex(16)}
     link_pass = secrets.token_hex(16)
+    webirc_pass = secrets.token_hex(16)
     net = {"servers": [{"name": s["name"], "host": "127.0.0.1",
                         "port": s["port"], "tls_port": s["tls_port"],
                         "role": "hub" if s["uplink"] is None else "leaf"}
                        for s in SERVERS],
-           "oper": oper, "ircd": ircd, "managed": True}
+           "oper": oper, "ircd": ircd, "managed": True,
+           "webirc": {"password": webirc_pass},
+           "throttle_enabled": bool(getattr(args, "keep_throttle", False))}
     write_json_private(os.path.join(args.dir, "network.json"), net)
 
     hub_control = None
@@ -358,7 +363,7 @@ def start_servers(args, ircd):
             os.makedirs(sdir, mode=0o700)
             os.chmod(sdir, 0o700)
             write_private(os.path.join(sdir, "ircd.conf"),
-                          server_conf(srv, oper, link_pass))
+                          server_conf(srv, oper, link_pass, webirc_pass))
             write_private(os.path.join(sdir, "ircd.motd"),
                           "testnet %s\n" % srv["name"])
             subprocess.check_call(
@@ -373,7 +378,9 @@ def start_servers(args, ircd):
                                     start_new_session=True)
             log.close()
             procs.append(proc)
-            c = control_client(srv["port"], oper)
+            c = control_client(
+                srv["port"], oper,
+                disable_throttle=not getattr(args, "keep_throttle", False))
             identity = process_identity(proc.pid)
             if not identity:
                 raise SystemExit("could not establish process identity for %s"
@@ -535,6 +542,8 @@ def main():
                    help="leave the network running after test")
     p.add_argument("--external", action="store_true",
                    help="use network.json in --dir without managing local ircd processes")
+    p.add_argument("--keep-throttle", action="store_true",
+                   help="leave connection throttling enabled for throttle tests")
     args = p.parse_args()
     args.dir = os.path.abspath(args.dir)
     {"up": up, "down": down, "test": test}[args.command](args)
