@@ -46,7 +46,8 @@ extern Link *find_channel_link(Link *, aChannel *);
 #define RWHO_USER   2
 #define RWHO_GCOS   3
 #define RWHO_AWAY   4
-#define RWHO_COUNT  5
+#define RWHO_MASK   5
+#define RWHO_COUNT  6
 
 /* other matched fields */
 #define RWM_AWAY    0x0001
@@ -123,6 +124,7 @@ static const char *rwho_help[] = {
     "submatches in the flags prior:",
     "  A <away>      - user's away reason matches regexp pattern (implies +a)",
     "  g <gcos/name> - user's real name matches regexp pattern",
+    "  M <mask>      - user's nick!user@host/rname matches regexp pattern",
     "  n <nick>      - user's nick matches regexp pattern",
     "  u <username>  - user's username matches regexp pattern",
     "The regular expression flags do not support negative matches.",
@@ -262,6 +264,7 @@ static int rwho_compile(aClient *cptr, char *remap[])
                 {
                     case RWHO_AWAY: arg = 'A'; break;
                     case RWHO_GCOS: arg = 'g'; break;
+                    case RWHO_MASK: arg = 'M'; break;
                     case RWHO_NICK: arg = 'n'; break;
                     case RWHO_USER: arg = 'u'; break;
                 }
@@ -710,6 +713,28 @@ static int rwho_parseopts(aClient *sptr, int parc, char *parv[])
                 arg++;
                 break;
 
+            case 'M':
+                if (!parv[arg])
+                {
+                    rwho_synerr(sptr, "missing argument for match flag M");
+                    return 0;
+                }
+                if (remap[RWHO_MASK])
+                {
+                    rwho_synerr(sptr, "flags may not be used more than once");
+                    return 0;
+                }
+                if (neg)
+                {
+                    rwho_synerr(sptr, "negative match not supported for match"
+                                " flag M");
+                    return 0;
+                }
+                remap[RWHO_MASK] = parv[arg];
+                rwho_opts.spat[spatidx++] = RWHO_MASK;
+                arg++;
+                break;
+
             case 'n':
                 if (!parv[arg])
                 {
@@ -1054,6 +1079,20 @@ static int rwho_match(aClient *cptr, int *failcode, aClient **failclient)
                 /* will core if RWM_AWAY wasn't implicitly set */
                 case RWHO_AWAY:
                     b = cptr->user->away;
+                    while ((*s++ = *b++));
+                    break;
+
+                case RWHO_MASK:
+                    b = cptr->name;
+                    while ((*s = *b++)) s++;
+                    *s++ = '!';
+                    b = cptr->user->username;
+                    while ((*s = *b++)) s++;
+                    *s++ = '@';
+                    b = cptr->user->host;
+                    while ((*s = *b++)) s++;
+                    *s++ = '/';
+                    b = cptr->info;
                     while ((*s++ = *b++));
                     break;
             }
