@@ -105,20 +105,28 @@ depend:
 	done
 
 install: all
-	@if test ! -d $(INSTALL_DIR); then \
-		echo "Creating directory $(INSTALL_DIR)"; \
-		mkdir $(INSTALL_DIR); \
+	@case "$(DESTDIR)" in \
+		""|/*) destdir="$(DESTDIR)";; \
+		*) destdir="$$PWD/$(DESTDIR)";; \
+	esac; \
+	if test ! -d "$$destdir$(INSTALL_DIR)"; then \
+		echo "Creating directory $$destdir$(INSTALL_DIR)"; \
+		mkdir -p "$$destdir$(INSTALL_DIR)" || exit 1; \
 	fi
-	@for i in $(INSTDIRS); do \
-		cd $$i; \
-		$(MAKE) install; \
-		cd ..; \
+	@case "$(DESTDIR)" in \
+		""|/*) destdir="$(DESTDIR)";; \
+		*) destdir="$$PWD/$(DESTDIR)";; \
+	esac; \
+	for i in $(INSTDIRS); do \
+		(cd $$i && $(MAKE) DESTDIR="$$destdir" install) || exit 1; \
 	done
 	@if [ -f modules/install.sh ] ; then \
+		case "$(DESTDIR)" in \
+			""|/*) destdir="$(DESTDIR)";; \
+			*) destdir="$$PWD/$(DESTDIR)";; \
+		esac; \
 		echo "Building modules"; \
-		cd modules; \
-		INSTALL_DIR="${INSTALL_DIR}" ./install.sh install; \
-		cd ..;\
+		(cd modules && INSTALL_DIR="$$destdir${INSTALL_DIR}" ./install.sh install) || exit 1; \
 	fi
 	@echo ""
 	@echo "Now edit $(INSTALL_DIR)/template.conf"
