@@ -182,7 +182,7 @@ m_squit(aClient *cptr, aClient *sptr, int parc, char *parv[])
         return 0;
     }
 
-    if (parc > 1)
+    if (parc > 1 && !BadPtr(parv[1]))
     {
         server = parv[1];
         /* To accomodate host masking, a squit for a masked server
@@ -215,6 +215,12 @@ m_squit(aClient *cptr, aClient *sptr, int parc, char *parv[])
     }
     else
     {
+        if (!IsServer(sptr))
+        {
+            sendto_one(sptr, err_str(ERR_NEEDMOREPARAMS),
+                       me.name, parv[0], "SQUIT");
+            return 0;
+        }
         /* This is actually protocol error. But, well, closing the
          * link is very proper answer to that...
          */
