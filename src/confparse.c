@@ -93,6 +93,7 @@ free_vars(cVar *vars[])
 /* error handler */
 
 static char *current_file = "unknown";
+static aClient *rehash_sptr = NULL;     /* remote oper doing /rehash */
 
 void
 confparse_error(char *problem, int line)
@@ -103,6 +104,10 @@ confparse_error(char *problem, int line)
     {
         sendto_realops("Conf Error:  %s near line %d of %s", problem, line,
                         current_file);
+        if (rehash_sptr)
+            sendto_one(rehash_sptr, ":%s NOTICE %s :Conf Error:  %s near line "
+                       "%d of %.256s", me.name, rehash_sptr->name, problem,
+                       line, current_file);
 #ifdef USE_SYSLOG
         syslog(LOG_ERR, "Conf Error:  %s near line %d of %s", problem, line,
                          current_file);
@@ -644,7 +649,7 @@ parse_block(tConf *block, char *cur, FILE *file, int *lnum)
 }
             
 int
-initconf(char *filename)
+initconf(char *filename, aClient *sptr)
 {
     int lnum = 0, blnum = 0, clear = 0;
     char line[LINE_MAX];
@@ -655,12 +660,16 @@ initconf(char *filename)
     int including = 0;
 
     current_file = filename;
+    rehash_sptr = sptr;
 
     if(!(file = fopen(filename, "r")))
     {
         if(forked)
         {
             sendto_realops("Unable to open config file %s", filename);
+            if (sptr)
+                sendto_one(sptr, ":%s NOTICE %s :Unable to open config file "
+                           "%.256s", me.name, sptr->name, filename);
 #ifdef USE_SYSLOG
             syslog(LOG_ERR, "Unable to open config file %s", filename);
 #endif
@@ -702,7 +711,7 @@ jmp_including:
                 }
 
                 /* parse new file */
-                if(initconf(tok) == -1)
+                if(initconf(tok, sptr) == -1)
                 {
                     current_file = filename;
                     confparse_error("while processing include directive",lnum);

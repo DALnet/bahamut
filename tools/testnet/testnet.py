@@ -53,7 +53,7 @@ def server_conf(srv, oper, link_pass):
         'admin { "testnet"; "testnet"; "testnet"; }; };' % (srv["name"], srv["name"]),
         'options { network_name testnet; servtype hub; local_kline a@b; '
         'network_kline a@b; services_name services.test; stats_name stats.test; '
-        'nshelpurl "http://localhost"; spamfilterurl "http://localhost"; };',
+        'allow_remote_rehash; nshelpurl "http://localhost"; spamfilterurl "http://localhost"; };',
         "port { port %d; bind 127.0.0.1; flags i; };" % srv["port"],
         "port { port %d; bind 127.0.0.1; flags S; };" % srv["tls_port"],
         "port { port %d; bind 127.0.0.1; };" % srv["sport"],
