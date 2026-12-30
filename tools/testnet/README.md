@@ -24,13 +24,21 @@ tools/testnet/testnet.py test --ircd /path/to/other/ircd
 ```
 
 Configs, certificates and logs are written to `tools/testnet/run/` (ignored
-by git). The oper login is `admin` / `operpass`. Each server's oper control
-connection turns off connection throttling at startup, since every client
-comes from 127.0.0.1. Leaf connect blocks deliberately have no autoconnect
-port; after throttling is disabled everywhere, the launcher issues oper
-`CONNECT` commands to link the leaves. This avoids a startup race where the
-first link burst throttles the control connection before it can disable
-throttling.
+by git). The launcher refuses to use a nonempty directory unless it contains
+the testnet ownership marker, and restarts remove only testnet-owned output.
+Each run generates random oper and link passwords; `network.json` and the
+server configs are written mode 600 in a mode 700 run directory because they
+contain those credentials. Each server's oper control connection turns off
+connection throttling at startup, since every client comes from 127.0.0.1.
+Leaf connect blocks deliberately have no autoconnect port; after throttling is
+disabled everywhere, the launcher issues oper `CONNECT` commands to link the
+leaves. This avoids a startup race where the first link burst throttles the
+control connection before it can disable throttling.
+
+A network left running with `--keep` can be reused by later commands. If
+`--ircd` is explicitly supplied while reusing it, the path must match the
+binary recorded in `network.json`; stop the old network first when testing a
+different build.
 
 ## Writing tests
 
