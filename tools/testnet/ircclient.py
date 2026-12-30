@@ -42,7 +42,7 @@ def hub_servers(net):
     return net["servers"][:1]
 
 
-def connect(server, tls=False, timeout=15):
+def connect(server, tls=False, timeout=15, source_host=None):
     """Connect to a network.json server entry.
 
     Entries default to 127.0.0.1 for backwards compatibility with the
@@ -53,13 +53,20 @@ def connect(server, tls=False, timeout=15):
     if not port:
         raise ValueError("%s has no %s" % (server.get("name", "server"), key))
     return Client(port, tls=tls, host=server.get("host", "127.0.0.1"),
-                  timeout=timeout)
+                  timeout=timeout, source_host=source_host)
 
 
 class Client(object):
-    def __init__(self, port, tls=False, host="127.0.0.1", timeout=15):
+    def __init__(self, port, tls=False, host="127.0.0.1", timeout=15,
+                 source_host=None):
         self.timeout = timeout
-        sock = socket.create_connection((host, port), timeout=timeout)
+        if source_host:
+            sock = socket.socket()
+            sock.settimeout(timeout)
+            sock.bind((source_host, 0))
+            sock.connect((host, port))
+        else:
+            sock = socket.create_connection((host, port), timeout=timeout)
         if tls:
             ctx = ssl.create_default_context()
             ctx.check_hostname = False
