@@ -771,7 +771,6 @@ confadd_oper(cVar *vars[], int lnum)
 static int server_info[] =
 {
     CONN_ZIP, 'Z',
-    CONN_DKEY, 'E',
     CONN_HUB, 'H',
     CONN_TLS, 'S',
     0, 0
@@ -865,6 +864,13 @@ confadd_connect(cVar *vars[], int lnum)
             x->flags = 0;
             for (m=(*tmp->value) ? tmp->value : m; *m; m++)
             {
+                if (*m == 'E')
+                {
+                    confparse_error("Flag E (DKEY) is no longer supported, "
+                                    "use S (TLS)", lnum);
+                    free_connect(x);
+                    return -1;
+                }
                 for (i=server_info; (flag = *i); i+=2)
                 if (*m==(char)(*(i+1)))
                 {
@@ -926,14 +932,6 @@ confadd_connect(cVar *vars[], int lnum)
             tmp->type = NULL;
             DupString(x->class_name, tmp->value);
         }
-    }
-    
-    /* Check for conflicting encryption flags */
-    if((x->flags & CONN_DKEY) && (x->flags & CONN_TLS))
-    {
-        confparse_error("Conflicting encryption flags: E (Diffie-Hellman) and S (TLS) cannot be used together", lnum);
-        free_connect(x);
-        return -1;
     }
     
     if(!x->name)

@@ -37,6 +37,7 @@
 #include <netdb.h>
 #if defined( HAVE_STDDEF_H )
 #include <stddef.h>
+#include <stdint.h>
 #endif
 #ifdef ORATIMING
 #include <sys/time.h>
@@ -229,6 +230,7 @@ typedef struct SServicesTag ServicesTag;
 #define	FLAGS_NONL	   0x002000   /* No \n in buffer */
 #define FLAGS_NORMALEX     0x004000   /* Client exited normally */
 #define FLAGS_SENDQEX      0x008000   /* Sendq exceeded */
+#define FLAGS_CAPNEGO      0x010000   /* registration held until CAP END */
 #define FLAGS_ULINE 	   0x020000   /* client is U-lined */
 #define FLAGS_USERBURST	   0x040000   /* server in nick/channel netburst */
 #define FLAGS_TOPICBURST   0x080000   /* server in topic netburst */
@@ -240,58 +242,29 @@ typedef struct SServicesTag ServicesTag;
 #define FLAGS_SERV_NEGO	   0x800000  /* This is a server that has passed
 				       * connection tests, but is a stat < 0
 				       * for handshake purposes */
-#define FLAGS_RC4IN        0x1000000  /* This link is rc4 encrypted. */
-#define FLAGS_RC4OUT       0x2000000  /* This link is rc4 encrypted. */
 #define FLAGS_ZIPPED_IN	   0x4000000  /* This link is gzipped. */
 #define FLAGS_ZIPPED_OUT   0x8000000 /* This link is gzipped. */
 #define FLAGS_SSL          0x10000000 /* client is using SSL */
 #define FLAGS_SPOOFED      0x20000000 /* User's host was spoofed (via SVSHOST) */
 
-/* Capabilities of the ircd or clients */
+/*
+ * Server capabilities (CAPAB)
+ *
+ * Every server sends CAPAB before SERVER.  The baseline capabilities
+ * (SSJOIN NOQUIT BURST UNCONNECT ZIP NICKIP NICKIPSTR TSMODE) are always
+ * assumed and are only advertised, never checked.  A new negotiated
+ * capability gets a CAPAB_ bit here plus a row in servcapabs[] (s_serv.c);
+ * m_capab() then sets the bit when the peer advertises it, and the
+ * capability's behavior goes behind IsServCapab()/sendto_capab_serv_butone().
+ */
 
-#define CAPAB_DKEY    0x0001 /* server supports dh-key exchange */
-#define CAPAB_ZIP     0x0002 /* server supports gz'd links */
 #define CAPAB_DOZIP   0x0004 /* output to this link shall be gzipped */
-#define CAPAB_DODKEY  0x0008 /* do I do dkey with this link? */
-#define CAPAB_BURST   0x0010 /* server supports BURST command */
-#define CAPAB_UNCONN  0x0020 /* server supports UNCONNECT */
-#ifdef NOQUIT
-#define CAPAB_NOQUIT  0x0040 /* noquit support */
-#endif
-#define CAPAB_NICKIPSTR 0x0080 /* Nick IP as a string support */
-#define CAPAB_DOTLS     0x0100 /* server supports TLS encryption */
 
+#define SetServCapab(x, c)  ((x)->capabilities |= (c))
+#define IsServCapab(x, c)   ((x)->capabilities & (c))
 
-#define SetDKEY(x)	((x)->capabilities |= CAPAB_DKEY)
-#define CanDoDKEY(x)    ((x)->capabilities & CAPAB_DKEY)
-/* N: line, flag E */
-#define SetWantDKEY(x) ((x)->capabilities |= CAPAB_DODKEY)
-#define WantDKEY(x)	((x)->capabilities & CAPAB_DODKEY) 
-
-/* N: line, flag S */
-#define SetTLS(x)    ((x)->capabilities |= CAPAB_DOTLS)
-#define CanDoTLS(x)  ((x)->capabilities & CAPAB_DOTLS)
-#define SetWantTLS(x) ((x)->capabilities |= CAPAB_DOTLS)
-#define WantTLS(x)    ((x)->capabilities & CAPAB_DOTLS)
-
-#define SetZipCapable(x) ((x)->capabilities |= CAPAB_ZIP)
-#define IsZipCapable(x)	((x)->capabilities & CAPAB_ZIP)
-/* this is set in N: line, flag Z */
+/* set from the connect block, flag Z */
 #define DoZipThis(x) 	((x)->capabilities & CAPAB_DOZIP) 
-
-#define SetBurst(x)     ((x)->capabilities |= CAPAB_BURST)
-#define IsBurst(x)      ((x)->capabilities & CAPAB_BURST)
-
-#define SetUnconnect(x) ((x)->capabilities |= CAPAB_UNCONN)
-#define IsUnconnect(x)  ((x)->capabilities & CAPAB_UNCONN)
-
-#ifdef NOQUIT
-#define SetNoquit(x)    ((x)->capabilities |= CAPAB_NOQUIT)
-#define IsNoquit(x)     ((x)->capabilities & CAPAB_NOQUIT)
-#endif
-
-#define SetNickIPStr(x)	((x)->capabilities |= CAPAB_NICKIPSTR)
-#define IsNickIPStr(x)	((x)->capabilities & CAPAB_NICKIPSTR)
 
 /* flag macros. */
 #define IsULine(x) ((x)->flags & FLAGS_ULINE)
@@ -440,12 +413,6 @@ typedef struct SServicesTag ServicesTag;
 #define SetNegoServer(x)	((x)->flags |= FLAGS_SERV_NEGO)
 #define IsNegoServer(x)		((x)->flags & FLAGS_SERV_NEGO)
 #define ClearNegoServer(x)	((x)->flags &= ~FLAGS_SERV_NEGO)
-#define IsRC4OUT(x)		((x)->flags & FLAGS_RC4OUT)
-#define SetRC4OUT(x)		((x)->flags |= FLAGS_RC4OUT)
-#define IsRC4IN(x)		((x)->flags & FLAGS_RC4IN)
-#define SetRC4IN(x)		((x)->flags |= FLAGS_RC4IN)
-#define RC4EncLink(x)		(((x)->flags & (FLAGS_RC4IN|FLAGS_RC4OUT)) ==\
-                                 (FLAGS_RC4IN|FLAGS_RC4OUT))
 
 #define ZipIn(x)		((x)->flags & FLAGS_ZIPPED_IN)
 #define SetZipIn(x)		((x)->flags |= FLAGS_ZIPPED_IN)
@@ -704,7 +671,6 @@ typedef struct Whowas
 /* flags for connects */
 
 #define CONN_ZIP 	0x001	/* zippable    */
-#define CONN_DKEY	0x010	/* cryptable   */
 #define CONN_HUB	0x100	/* hubbable!   */
 #define CONN_TLS	0x200	/* tlsable!    */
 
@@ -894,13 +860,6 @@ struct Server
     char        byuser[USERLEN + 1];
     char        byhost[HOSTLEN + 1];
     aConnect   *aconn;		        /* N-line pointer for this server */
-    int         dkey_flags; 	    /* dkey flags */
-#ifdef HAVE_ENCRYPTION_ON
-    void       *sessioninfo_in;   /* pointer to opaque sessioninfo structure */
-    void       *sessioninfo_out;  /* pointer to opaque sessioninfo structure */
-    void       *rc4_in;           /* etc */
-    void       *rc4_out;          /* etc */
-#endif
     void       *zip_out;
     void       *zip_in;
     int         uflags;           /* U:lined flags */
@@ -1057,6 +1016,8 @@ struct Client
     int sockerr;                /* what was the last error returned for
 				 * this socket? */
     int capabilities;           /* what this server/client supports */
+    uint64_t caps;              /* IRCv3 capabilities enabled (CAP_*) */
+    int cap_version;            /* CAP LS version, e.g. 302 */
     aClass  *class;             /* our current effective class */
 
 #ifdef MSG_TARGET_LIMIT
@@ -1446,7 +1407,6 @@ extern char *generation, *creation;
 /* misc defines */
 
 #define ZIP_NEXT_BUFFER -4
-#define RC4_NEXT_BUFFER -3
 #define	FLUSH_BUFFER	-2
 #define	COMMA		","
 
