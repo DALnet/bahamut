@@ -130,10 +130,12 @@ def prepare_run_dir(run_dir):
 
 
 def ps_field(pid, field):
+    env = os.environ.copy()
+    env["COLUMNS"] = "10000"
     try:
         return subprocess.check_output(
             ["ps", "-o", field + "=", "-p", str(pid)],
-            stderr=subprocess.DEVNULL, universal_newlines=True).strip()
+            stderr=subprocess.DEVNULL, universal_newlines=True, env=env).strip()
     except (OSError, subprocess.CalledProcessError):
         return ""
 
@@ -315,6 +317,10 @@ def up(args):
         raise
 
 
+def startup_interrupted(signum, frame):
+    raise SystemExit("testnet startup interrupted")
+
+
 def terminate_spawned(procs):
     """Terminate children while their trusted Popen handles are available."""
     for proc in procs:
@@ -333,6 +339,7 @@ def terminate_spawned(procs):
 
 
 def start_servers(args, ircd):
+    old_sigterm = signal.signal(signal.SIGTERM, startup_interrupted)
     oper = {"name": "testoper", "password": secrets.token_hex(16)}
     link_pass = secrets.token_hex(16)
     net = {"servers": [{"name": s["name"], "host": "127.0.0.1",
@@ -396,6 +403,8 @@ def start_servers(args, ircd):
     except BaseException:
         terminate_spawned(procs)
         raise
+    finally:
+        signal.signal(signal.SIGTERM, old_sigterm)
     print("testnet up: " + ", ".join("%s:%d" % (s["name"], s["port"])
                                      for s in SERVERS))
 
@@ -427,7 +436,8 @@ def down(args):
                 warnings.append(
                     "not signaling pid %d for %s: process identity is missing "
                     "or does not match" % (entry["pid"], entry.get("server", "server")))
-            unlink_quietly(entry["pidfile"])
+            else:
+                unlink_quietly(entry["pidfile"])
 
     deadline = time.time() + 10
     for entry in signaled:
