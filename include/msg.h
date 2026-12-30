@@ -108,7 +108,6 @@
 #define MSG_DCCALLOW "DCCALLOW"		/* dccallow */
 #define MSG_SGLINE   "SGLINE"           /* sgline */
 #define MSG_UNSGLINE "UNSGLINE"         /* unsgline */
-#define MSG_DKEY     "DKEY"		/* diffie-hellman negotiation */
 #define MSG_NS	     "NS"            	/* NickServ commands */
 #define MSG_CS	     "CS"            	/* ChanServ commands */
 #define MSG_MS	     "MS"            	/* MemoServ commands */
@@ -131,6 +130,7 @@
 #define MSG_POST     "POST"         /* POST */
 #define MSG_CHECK    "CHECK"        /* CHECK */
 
+#define MSG_CAP      "CAP"          /* IRCv3 capability negotiation */
 #define MSG_WEBIRC   "WEBIRC"       /* WEBIRC */
 
 #define MAXPARA      15
@@ -216,7 +216,6 @@ extern int  m_burst(aClient *, aClient *, int, char **);
 extern int  m_dccallow(aClient *, aClient *, int, char **);
 extern int  m_sgline(aClient *, aClient *, int, char **);
 extern int  m_unsgline(aClient *, aClient *, int, char **);
-extern int  m_dkey(aClient *, aClient *, int, char **);
 extern int  m_resynch(aClient *, aClient *, int, char **);
 extern int  m_luserslock(aClient *, aClient *, int, char **);
 extern int  m_linkscontrol(aClient *, aClient *, int, char **);
@@ -233,6 +232,7 @@ extern int  m_put(aClient *, aClient *, int, char **);
 extern int  m_post(aClient *, aClient *, int, char **);
 extern int  m_check(aClient *, aClient *, int, char **);
 extern int  m_webirc(aClient *, aClient *, int, char **);
+extern int  m_cap(aClient *, aClient *, int, char **);
 extern int m_spamops(aClient *, aClient *, int, char **);
 extern int m_sf(aClient *, aClient *, int, char **);
 extern int m_aj(aClient *, aClient *, int, char **);
@@ -353,7 +353,6 @@ struct Message msgtab[] =
     {MSG_BURST,    m_burst,    MAXPARA, 0,        0},
     {MSG_SGLINE,   m_sgline,   MAXPARA, 0,        0},
     {MSG_UNSGLINE, m_unsgline, MAXPARA, 0,        0},
-    {MSG_DKEY,     m_dkey,     MAXPARA, MF_UNREG, 0},
     {MSG_NS,       m_aliased,        1, MF_ALIAS, AII_NS},
     {MSG_CS,       m_aliased,        1, MF_ALIAS, AII_CS},
     {MSG_MS,       m_aliased,        1, MF_ALIAS, AII_MS},
@@ -383,6 +382,7 @@ struct Message msgtab[] =
     {"AJ",         m_aj,       MAXPARA, 0,        0},
     {"SJR",        m_sjr,      MAXPARA, MF_ALIAS, AII_NS},
     {MSG_WEBIRC,   m_webirc,   MAXPARA, MF_UNREG, 0},
+    {MSG_CAP,      m_cap,      MAXPARA, MF_UNREG, 0},
     { 0 }
 };
 #ifdef __clang__

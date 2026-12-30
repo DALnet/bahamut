@@ -37,6 +37,7 @@
 #endif /* FLUD */
 #include "userban.h"
 #include "hooks.h"
+#include "caps.h"
 #include "memcount.h"
 #include "inet.h"
 #include "spamfilter.h"
@@ -1125,17 +1126,11 @@ register_user(aClient *cptr, aClient *sptr, char *nick, char *username,
     }
     hash_check_watch(sptr, RPL_LOGON);
 
-    sendto_serv_butone_nickipstr(cptr, 1, "NICK %s %d %ld %s %s %s %s %lu %s :%s",
-				 nick, sptr->hopcount + 1, sptr->tsinfo, ubuf,
-				 user->username, user->host, user->server,
-				 sptr->user->servicestamp,
-				 cipntoa(sptr), sptr->info);
-    sendto_serv_butone_nickipstr(cptr, 0, "NICK %s %d %ld %s %s %s %s %lu %u :%s",
-				 nick, sptr->hopcount + 1, sptr->tsinfo, ubuf,
-				 user->username, user->host, user->server,
-				 sptr->user->servicestamp,
-				 (sptr->ip_family == AF_INET) ?
-				 htonl(sptr->ip.ip4.s_addr) : 1, sptr->info);
+    sendto_serv_butone(cptr, "NICK %s %d %ld %s %s %s %s %lu %s :%s",
+                       nick, sptr->hopcount + 1, sptr->tsinfo, ubuf,
+                       user->username, user->host, user->server,
+                       sptr->user->servicestamp,
+                       cipntoa(sptr), sptr->info);
 
     if(MyClient(sptr))
     {
@@ -2418,7 +2413,8 @@ do_user(char *nick, aClient *cptr, aClient *sptr, char *username, char *host,
     }
     if(MyConnect(sptr))
         sptr->oflag=0;
-    if (sptr->name[0])          /* NICK already received, now I have USER... */
+    if (sptr->name[0] && !IsCapNegotiating(sptr))
+        /* NICK already received, now I have USER... */
         return register_user(cptr, sptr, sptr->name, username, ip);
     else
         strncpyzt(sptr->user->username, username, USERLEN + 1);
@@ -4395,12 +4391,6 @@ memcount_s_user(MCs_user *mc)
             mc->servers.c++;
             mc->servers.m += sizeof(aServer);
 
-#ifdef HAVE_ENCRYPTION_ON
-            if (acptr->serv->rc4_in)
-                mc->e_rc4states++;
-            if (acptr->serv->rc4_out)
-                mc->e_rc4states++;
-#endif
             if (acptr->serv->zip_in)
                 mc->e_zipin_sessions++;
             if (acptr->serv->zip_out)
