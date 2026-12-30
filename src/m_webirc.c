@@ -79,7 +79,7 @@ int m_webirc(aClient *cptr, aClient *sptr, int parc, char *parv[])
 	    i = -1;
 	}
 	else if (pwaconf->flags & CONF_FLAGS_NOTHROTTLE)
-	    throttle_remove(cptr->sockhost);
+	    throttle_remove(cipntoa(cptr));
     }
     clear_conflinks(cptr);
     free_user(cptr->user, cptr);

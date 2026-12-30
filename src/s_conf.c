@@ -602,6 +602,61 @@ attach_Iline(aClient *cptr, struct hostent *hp, char *sockhost)
     return -1;          /* no match */
 }
 
+int
+is_ip_nothrottle(int family, void *ip, const char *ipstr, int port)
+{
+    aAllow *allow;
+
+    for (allow = allows; allow; allow = allow->next)
+    {
+        const char *mask;
+
+        if (allow->legal == -1)
+            continue;
+        if (!(allow->flags & CONF_FLAGS_NOTHROTTLE))
+            continue;
+        if (allow->port && allow->port != port)
+            continue;
+        if (!(allow->flags & CONF_FLAGS_I_MATCH_HOST) || !allow->ipmask)
+            continue;
+
+        mask = allow->ipmask;
+        if (allow->flags & CONF_FLAGS_I_HOST_HAS_AT)
+        {
+            const char *at = strchr(mask, '@');
+            int is_wild_user = at && (at == mask + 1 && mask[0] == '*');
+            int is_webirc = !BadPtr(allow->passwd) &&
+                strncmp(allow->passwd, "webirc.", 7) == 0;
+
+            if (!at)
+                continue;
+            /*
+             * Do not strip an ident restriction at accept() time unless
+             * the user part is a pure wildcard (*@...) or this is a
+             * WEBIRC gateway allow block with a concrete IP/CIDR mask.
+             */
+            if (!is_wild_user && !is_webirc)
+                continue;
+            mask = at + 1;
+            if (!is_wild_user && (strchr(mask, '*') || strchr(mask, '?')))
+                continue;
+        }
+
+        if (strchr(mask, '/'))
+        {
+            char ipbuf[16];
+            int bits = inet_parse_cidr(family, (char *)mask, ipbuf,
+                                       sizeof(ipbuf));
+
+            if (bits > 0 && bitncmp(ip, ipbuf, bits) == 0)
+                return 1;
+        }
+        else if (match((char *)mask, (char *)ipstr) == 0)
+            return 1;
+    }
+    return 0;
+}
+
 /*
  * rewrote to remove the "ONE" lamity *BLEH* I agree with comstud on
  * this one. - Dianora
