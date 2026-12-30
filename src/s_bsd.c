@@ -404,6 +404,56 @@ int add_listener(aPort *aport)
     return 0;
 }
 
+void update_listener(aListener *lptr, aPort *aport)
+{
+    extern int ssl_capable;
+
+    lptr->flags = aport->flags;
+    if ((lptr->flags & CONF_FLAGS_P_SSL) && ssl_capable)
+    {
+        SetSSL(lptr);
+        lptr->ssl = NULL;
+        lptr->client_cert = NULL;
+    }
+
+    if (!BadPtr(aport->allow))
+    {
+        union
+        {
+            struct sockaddr sa;
+            struct sockaddr_in addr4;
+            struct sockaddr_in6 addr6;
+        } server;
+        unsigned int len = sizeof(server);
+        int family = AF_INET;
+        char parsed_ip[sizeof(lptr->allow_ip)];
+        int bits;
+
+        if (getsockname(lptr->fd, &server.sa, &len) == 0)
+            family = server.sa.sa_family;
+        bits = inet_parse_cidr(family, aport->allow, parsed_ip,
+                               sizeof(parsed_ip));
+        if (bits >= 0)
+        {
+            strncpyzt(lptr->allow_string, aport->allow, sizeof(lptr->allow_string));
+            memcpy(&lptr->allow_ip, parsed_ip, sizeof(lptr->allow_ip));
+            lptr->allow_cidr_bits = bits;
+        }
+        else
+        {
+            sendto_realops("Invalid ipmask '%.128s' for port %d on rehash; "
+                           "keeping existing restriction",
+                           aport->allow, lptr->port);
+        }
+    }
+    else
+    {
+        lptr->allow_string[0] = '\0';
+        memset(&lptr->allow_ip, 0, sizeof(lptr->allow_ip));
+        lptr->allow_cidr_bits = 0;
+    }
+}
+
 void close_listener(aListener *lptr)
 {
     aListener *alptr, *alptrprev = NULL;
