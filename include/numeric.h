@@ -137,6 +137,9 @@
 #define RPL_NAMREPLY         353
 #define RPL_RWHOREPLY        354
 
+#define RPL_CHECKCONN_RESULT 357
+#define RPL_CHECKCONN_SKIP   358
+#define RPL_ENDOFCHECKCONN   359
 #define RPL_KILLDONE         361
 #define	RPL_CLOSING          362
 #define RPL_CLOSEEND         363

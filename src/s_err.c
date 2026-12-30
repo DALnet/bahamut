@@ -397,9 +397,9 @@ static char *replies[] =
     /* 354 RPL_RWHOREPLY */ ":%s 354 %s",   /* also used for Undernet's WHOX */
     /* 355 */	                NULL,
     /* 356 */	                NULL,
-    /* 357 */	                NULL,
-    /* 358 */	                NULL,
-    /* 359 */	                NULL,
+    /* 357 RPL_CHECKCONN_RESULT */ ":%s 357 %s %s %s %s %s :%s",
+    /* 358 RPL_CHECKCONN_SKIP */   ":%s 358 %s %s %s %s :%s",
+    /* 359 RPL_ENDOFCHECKCONN */   ":%s 359 %s %s %s :End of CHECKCONN",
     /* 360 */	                NULL,
     /* 361 */	                NULL,
     /* 362 RPL_CLOSING */	":%s 362 %s %s :Closed. Status = %d",

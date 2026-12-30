@@ -386,6 +386,8 @@ void remove_client_from_list(aClient *cptr)
 	free_user(cptr->user, cptr);	/* try this here */
     if (cptr->serv) 
     {
+        if (cptr->serv->checkconn)
+            MyFree(cptr->serv->checkconn);
 #ifdef HAVE_ENCRYPTION_ON
 	if(cptr->serv->sessioninfo_in)
 	    dh_end_session(cptr->serv->sessioninfo_in);

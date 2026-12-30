@@ -113,6 +113,7 @@ typedef struct Client aClient;
 typedef struct Channel aChannel;
 typedef struct User anUser;
 typedef struct Server aServer;
+typedef struct SCheckConn CheckConn;
 typedef struct SLink Link;
 typedef struct SLinkD DLink;
 typedef struct ChanLink chanMember;
@@ -259,7 +260,9 @@ typedef struct SServicesTag ServicesTag;
 #define CAPAB_NOQUIT  0x0040 /* noquit support */
 #endif
 #define CAPAB_NICKIPSTR 0x0080 /* Nick IP as a string support */
-#define CAPAB_DOTLS     0x0100 /* server supports TLS encryption */
+#define CAPAB_DOTLS          0x0100 /* server supports TLS encryption */
+#define CAPAB_CHECKCONN      0x0200 /* server supports CHECKCONN probes */
+#define CAPAB_CHECKCONNPROBE 0x0400 /* this connection is a CHECKCONN probe */
 
 
 #define SetDKEY(x)	((x)->capabilities |= CAPAB_DKEY)
@@ -273,6 +276,11 @@ typedef struct SServicesTag ServicesTag;
 #define CanDoTLS(x)  ((x)->capabilities & CAPAB_DOTLS)
 #define SetWantTLS(x) ((x)->capabilities |= CAPAB_DOTLS)
 #define WantTLS(x)    ((x)->capabilities & CAPAB_DOTLS)
+
+#define SetCheckConn(x) ((x)->capabilities |= CAPAB_CHECKCONN)
+#define CanCheckConn(x) ((x)->capabilities & CAPAB_CHECKCONN)
+#define SetCheckConnProbe(x) ((x)->capabilities |= CAPAB_CHECKCONNPROBE)
+#define IsCheckConnProbe(x) ((x)->capabilities & CAPAB_CHECKCONNPROBE)
 
 #define SetZipCapable(x) ((x)->capabilities |= CAPAB_ZIP)
 #define IsZipCapable(x)	((x)->capabilities & CAPAB_ZIP)
@@ -887,6 +895,20 @@ struct User
     aAllow     *allow;
 };
 
+struct SCheckConn
+{
+    aConnect   *aconn;
+    char        bynick[NICKLEN + 1];
+    char        byuser[USERLEN + 1];
+    char        byhost[HOSTLEN + 1];
+    char        origin[HOSTLEN + 1];
+    char        servera[HOSTLEN + 1];
+    char        serverb[HOSTLEN + 1];
+    char        direction[9];
+    int         server_sent;
+    int         result_reported;
+};
+
 struct Server
 {
     char       *up;		  /* Pointer to scache name */
@@ -894,6 +916,7 @@ struct Server
     char        byuser[USERLEN + 1];
     char        byhost[HOSTLEN + 1];
     aConnect   *aconn;		        /* N-line pointer for this server */
+    CheckConn   *checkconn;           /* CHECKCONN probe state */
     int         dkey_flags; 	    /* dkey flags */
 #ifdef HAVE_ENCRYPTION_ON
     void       *sessioninfo_in;   /* pointer to opaque sessioninfo structure */
@@ -915,6 +938,8 @@ struct Client
     time_t      lasttime;   /* ...should be only LOCAL clients? --msa */
     time_t      firsttime;  /* time client was created */
     time_t      since;      /* last time we parsed something */
+    time_t      checkconn_times[3];
+    unsigned int checkconn_next;
     ts_val      tsinfo;     /* TS on the nick, SVINFO on servers */
     long        flags;      /* client flags */
     long        umode;      /* We can illeviate overflow this way
@@ -1228,6 +1253,7 @@ struct SLink
 	aClient    *cptr;
 	aChannel   *chptr;
 	aConnect   *aconn;	/* here for resolver purposes */
+        CheckConn  *checkconn;   /* CHECKCONN resolver context */
 	aBan       *banptr;
 	aWatch *wptr;
 	char       *cp;
@@ -1437,6 +1463,7 @@ struct FlagList
 #define	ASYNC_CONNECT	1
 #define	ASYNC_CONF	2
 #define	ASYNC_SERVER	3
+#define    ASYNC_CHECKCONN 4
 
 /* misc variable externs */
 
