@@ -2,15 +2,16 @@
 
 import unittest
 
-from ircclient import Client, load_network, unique_nick
+from ircclient import connect, leaf_servers, load_network, unique_nick
 
 
 class CapTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.net = load_network()
-        cls.port = cls.net["servers"][0]["port"]
-        probe = Client(cls.port)
+        leaves = leaf_servers(cls.net)
+        cls.server = leaves[0] if leaves else cls.net["servers"][0]
+        probe = connect(cls.server)
         try:
             probe.register()
             probe.send("CAP LS")
@@ -21,7 +22,7 @@ class CapTest(unittest.TestCase):
 
     def unregistered(self, *caps_cmds):
         """Connect, send CAP commands, then NICK/USER without CAP END."""
-        c = Client(self.port)
+        c = connect(self.server)
         self.addCleanup(c.close)
         c.nick = unique_nick("cap")
         for cmd in caps_cmds:
@@ -112,7 +113,7 @@ class CapTest(unittest.TestCase):
         self.end_and_register(c)
 
     def test_cap_after_registration(self):
-        c = Client(self.port)
+        c = connect(self.server)
         self.addCleanup(c.close)
         c.register()
         c.send("CAP LS")
@@ -122,7 +123,7 @@ class CapTest(unittest.TestCase):
         self.assertEqual(1, sum(" 001 " in l for l in c.seen))
 
     def test_client_without_cap_registers_normally(self):
-        c = Client(self.port)
+        c = connect(self.server)
         self.addCleanup(c.close)
         lines = c.register()
         self.assertTrue(any(" 001 %s " % c.nick in l for l in lines))

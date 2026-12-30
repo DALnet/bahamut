@@ -4,6 +4,9 @@
     tools/testnet/testnet.py up       # start hub + leaves, wait until linked
     tools/testnet/testnet.py test     # up (if needed), run tests/, down
     tools/testnet/testnet.py down     # stop every server
+    tools/testnet/testnet.py test --external --dir RUNDIR
+                                      # run tests against network.json in
+                                      # RUNDIR without starting/stopping ircd
 
 Only needs python3, the openssl CLI and a built src/ircd.
 """
@@ -339,9 +342,11 @@ def start_servers(args, ircd):
     old_sigterm = signal.signal(signal.SIGTERM, startup_interrupted)
     oper = {"name": "testoper", "password": secrets.token_hex(16)}
     link_pass = secrets.token_hex(16)
-    net = {"servers": [{"name": s["name"], "port": s["port"],
-                        "tls_port": s["tls_port"]} for s in SERVERS],
-           "oper": oper, "ircd": ircd}
+    net = {"servers": [{"name": s["name"], "host": "127.0.0.1",
+                        "port": s["port"], "tls_port": s["tls_port"],
+                        "role": "hub" if s["uplink"] is None else "leaf"}
+                       for s in SERVERS],
+           "oper": oper, "ircd": ircd, "managed": True}
     write_json_private(os.path.join(args.dir, "network.json"), net)
 
     hub_control = None
@@ -466,9 +471,42 @@ def down(args):
         print("testnet down")
 
 
+def disable_external_throttling(net):
+    """Disable client throttling on externally managed leaf servers.
+
+    Matrix tests intentionally reconnect one client host many times.  The
+    disposable networks may include test oper credentials in network.json;
+    when present, use them once per leaf so the propagation tests exercise
+    normal routing rather than anti-abuse connection limits.
+    """
+    if not net.get("oper"):
+        return 0
+    count = 0
+    for srv in ircclient.leaf_servers(net):
+        ctl = ircclient.connect(srv)
+        try:
+            ctl.register(nick=ircclient.unique_nick("ctl"))
+            ctl.oper(net)
+            ctl.send("SET THROTTLE ENABLE off")
+            ctl.expect(r"set throttle ENABLE to OFF")
+        finally:
+            ctl.close()
+        count += 1
+    return count
+
+
 def test(args):
-    reject_ircd_mismatch(args)
-    started = not is_up(args.dir)
+    if args.external:
+        if not os.path.exists(os.path.join(args.dir, "network.json")):
+            raise SystemExit("no network.json in external test dir: %s" % args.dir)
+        net = ircclient.load_network(args.dir)
+        count = disable_external_throttling(net)
+        if count:
+            print("disabled client throttling on %d leaf servers" % count, flush=True)
+        started = False
+    else:
+        reject_ircd_mismatch(args)
+        started = not is_up(args.dir)
     os.environ["TESTNET_DIR"] = args.dir
     try:
         if started:
@@ -495,6 +533,8 @@ def main():
                    help="test file pattern for the test command")
     p.add_argument("--keep", action="store_true",
                    help="leave the network running after test")
+    p.add_argument("--external", action="store_true",
+                   help="use network.json in --dir without managing local ircd processes")
     args = p.parse_args()
     args.dir = os.path.abspath(args.dir)
     {"up": up, "down": down, "test": test}[args.command](args)
