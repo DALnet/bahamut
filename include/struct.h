@@ -683,9 +683,10 @@ typedef struct Whowas
 #define CONF_FLAGS_SKIPCLONES      0x0100
 
 /* Port block flags */
-#define CONF_FLAGS_P_SSL      0x01
-#define CONF_FLAGS_P_NODNS    0x02
-#define CONF_FLAGS_P_NOIDENT  0x04
+#define CONF_FLAGS_P_SSL        0x01
+#define CONF_FLAGS_P_NODNS      0x02
+#define CONF_FLAGS_P_NOIDENT    0x04
+#define CONF_FLAGS_P_NOHOSTMASK 0x08
 
 /* global configuration flags */
 

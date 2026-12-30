@@ -32,14 +32,14 @@ import ircclient  # noqa: E402
 DEFAULT_IRCD = os.path.join(REPO, "src", "ircd")
 RUN_MARKER = ".bahamut-testnet"
 RUN_MARKER_CONTENT = "bahamut testnet\n"
-PORT_KEYS = ("port", "tls_port", "sport", "tls_sport")
+PORT_KEYS = ("port", "tls_port", "sport", "tls_sport", "nohostmask_port")
 
 # name, client port, server port, TLS server port, uplink (hub), link flags
 SERVERS = [
     {"name": "hub.test", "port": 16667, "tls_port": 16697,
      "sport": 17000, "tls_sport": 17001, "uplink": None},
     {"name": "leaf1.test", "port": 16668, "tls_port": 16698,
-     "sport": 17010, "tls_sport": 17011,
+     "sport": 17010, "tls_sport": 17011, "nohostmask_port": 16710,
      "uplink": {"port": 17000, "flags": "HZ"}},          # plain + zip
     {"name": "leaf2.test", "port": 16669, "tls_port": 16699,
      "sport": 17020, "tls_sport": 17021,
@@ -68,6 +68,9 @@ def server_conf(srv, oper, link_pass):
         "oper { name %s; passwd %s; access O; host *@*; class opers; };"
         % (oper["name"], oper["password"]),
     ]
+    if srv.get("nohostmask_port"):
+        lines.insert(4, "port { port %d; bind 127.0.0.1; flags ih; };"
+                     % srv["nohostmask_port"])
     if srv["uplink"]:
         lines.append(
             "connect { name hub.test; host 127.0.0.1; apasswd %s; cpasswd %s; "
@@ -292,7 +295,7 @@ def reject_ircd_mismatch(args):
 def check_ports_free():
     for srv in SERVERS:
         for key in PORT_KEYS:
-            if port_open(srv[key]):
+            if key in srv and port_open(srv[key]):
                 raise SystemExit("%s port %d (%s) is already in use"
                                  % (srv["name"], srv[key], key))
 
@@ -347,6 +350,9 @@ def start_servers(args, ircd):
                         "role": "hub" if s["uplink"] is None else "leaf"}
                        for s in SERVERS],
            "oper": oper, "ircd": ircd, "managed": True}
+    for entry, srv in zip(net["servers"], SERVERS):
+        if srv.get("nohostmask_port"):
+            entry["nohostmask_port"] = srv["nohostmask_port"]
     write_json_private(os.path.join(args.dir, "network.json"), net)
 
     hub_control = None
@@ -361,6 +367,8 @@ def start_servers(args, ircd):
                           server_conf(srv, oper, link_pass))
             write_private(os.path.join(sdir, "ircd.motd"),
                           "testnet %s\n" % srv["name"])
+            write_private(os.path.join(sdir, "settings.txt"),
+                          "uhm_type 1\nuhm_umodeh 1\n")
             subprocess.check_call(
                 ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
                  "-keyout", "ircd.key", "-out", "ircd.crt", "-days", "30",
